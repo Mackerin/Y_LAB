@@ -1,0 +1,512 @@
+package com.marketplace.domain.service;
+
+import com.marketplace.application.port.out.ProductRepository;
+import com.marketplace.domain.model.Product;
+import com.marketplace.domain.model.Category;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * Набор unit-тестов для ProductService.
+ * Проверяет бизнес-логику управления товарами, валидацию входных данных,
+ * поиск, фильтрацию, кэширование, метрики и обработку ошибок.
+ */
+@ExtendWith(MockitoExtension.class)
+class ProductServiceTests {
+    @Mock
+    private ProductRepository productRepository;
+    private ProductService productService;
+    private Category testCategory;
+
+    /**
+     * Инициализирует тестовые зависимости перед каждым тестом.
+     */
+    @BeforeEach
+    void setUp() {
+        productService = new ProductService(productRepository);
+        testCategory = new Category(1L, "Электроника", "Электронные устройства");
+    }
+
+    /**
+     * Проверяет, что временные метки устанавливаются при добавлении товара.
+     */
+    @Test
+    void addProductWithTimestampsTest() {
+        Product product = createTestProductWithoutTimestamps();
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> {
+            Product p = invocation.getArgument(0);
+            p.setId(1L);
+            return p;
+        });
+
+        Product result = productService.addProduct(product);
+
+        assertThat(result.getCreatedAt()).isNotNull();
+        assertThat(result.getUpdatedAt()).isNotNull();
+        assertThat(result.getCreatedAt()).isEqualTo(result.getUpdatedAt());
+    }
+
+    /**
+     * Проверяет, что при попытке добавить товар с пустым или null названием выбрасывается исключение.
+     */
+    @Test
+    void addProductWithEmptyOrNullNameTest() {
+        Product emptyNameProduct = new Product();
+        emptyNameProduct.setName("");
+        emptyNameProduct.setPrice(100.0);
+        emptyNameProduct.setStockQuantity(10);
+        emptyNameProduct.setCategory(testCategory);
+
+        assertThatThrownBy(() -> productService.addProduct(emptyNameProduct))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Название товара не может быть пустым или null");
+
+        Product nullNameProduct = new Product();
+        nullNameProduct.setName(null);
+        nullNameProduct.setPrice(100.0);
+        nullNameProduct.setStockQuantity(10);
+        nullNameProduct.setCategory(testCategory);
+
+        assertThatThrownBy(() -> productService.addProduct(nullNameProduct))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Название товара не может быть пустым или null");
+    }
+
+    /**
+     * Проверяет, что при попытке добавить товар с null или отрицательной ценой выбрасывается исключение.
+     */
+    @Test
+    void addProductWithNullOrNegativePriceTest() {
+        Product nullPriceProduct = new Product();
+        nullPriceProduct.setName("Товар с null ценой");
+        nullPriceProduct.setPrice(null);
+        nullPriceProduct.setStockQuantity(5);
+        nullPriceProduct.setCategory(testCategory);
+
+        assertThatThrownBy(() -> productService.addProduct(nullPriceProduct))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Цена не может быть null или отрицательной");
+
+        Product negativePriceProduct = new Product();
+        negativePriceProduct.setName("Товар с отрицательной ценой");
+        negativePriceProduct.setPrice(-10.0);
+        negativePriceProduct.setStockQuantity(5);
+        negativePriceProduct.setCategory(testCategory);
+
+        assertThatThrownBy(() -> productService.addProduct(negativePriceProduct))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Цена не может быть null или отрицательной");
+    }
+
+    /**
+     * Проверяет, что при получении существующего товара по ID возвращается корректный объект.
+     */
+    @Test
+    void getExistingProductTest() {
+        Long productId = 1L;
+        Product expectedProduct = createTestProduct();
+        when(productRepository.findById(productId)).thenReturn(Optional.of(expectedProduct));
+
+        Product result = productService.getProductById(productId);
+
+        assertThat(result).isNotNull();
+        assertThat(result).isEqualTo(expectedProduct);
+    }
+
+    /**
+     * Проверяет, что при попытке получить несуществующий товар выбрасывается исключение.
+     */
+    @Test
+    void getNonExistingProductTest() {
+        Long productId = 999L;
+        when(productRepository.findById(productId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.getProductById(productId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Товар не найден с ID");
+    }
+
+    /**
+     * Проверяет, что при удалении существующего товара операция завершается успешно.
+     */
+    @Test
+    void deleteExistingProductTest() {
+        Long productId = 1L;
+        when(productRepository.deleteById(productId)).thenReturn(true);
+
+        boolean result = productService.deleteProduct(productId);
+
+        assertThat(result).isTrue();
+        verify(productRepository, times(1)).deleteById(productId);
+    }
+
+    /**
+     * Проверяет, что при удалении несуществующего товара операция завершается неуспешно.
+     */
+    @Test
+    void deleteNonExistingProductTest() {
+        Long productId = 999L;
+        when(productRepository.deleteById(productId)).thenReturn(false);
+
+        boolean result = productService.deleteProduct(productId);
+
+        assertThat(result).isFalse();
+    }
+
+    /**
+     * Проверяет, что поиск по ключевому слову в названии возвращает совпадающие товары.
+     */
+    @Test
+    void searchProductsByNameTest() {
+        Product product = createTestProduct();
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        List<Product> results = productService.searchProducts("Тест");
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getName()).contains("Тест");
+    }
+
+    /**
+     * Проверяет, что поиск по ключевому слову в описании возвращает совпадающие товары.
+     */
+    @Test
+    void searchProductsByDescriptionTest() {
+        Product product = createTestProduct();
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        List<Product> results = productService.searchProducts("Тестовое");
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getDescription()).contains("Тестовое");
+    }
+
+    /**
+     * Проверяет, что поиск по ключевому слову в бренде возвращает совпадающие товары.
+     */
+    @Test
+    void searchProductsByBrandTest() {
+        Product product = createTestProduct();
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        List<Product> results = productService.searchProducts("ТестБренд");
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getBrand()).contains("ТестБренд");
+    }
+
+    /**
+     * Проверяет, что поиск с пустым или null ключевым словом вызывает исключение.
+     */
+    @Test
+    void searchWithEmptyOrNullKeywordTest() {
+        assertThatThrownBy(() -> productService.searchProducts(""))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Ключевое слово для поиска не может быть пустым или null");
+
+        assertThatThrownBy(() -> productService.searchProducts(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Ключевое слово для поиска не может быть пустым или null");
+    }
+
+    /**
+     * Проверяет, что поиск без совпадений возвращает пустой список.
+     */
+    @Test
+    void searchWithNoMatchesTest() {
+        Product product = createTestProduct();
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        List<Product> results = productService.searchProducts("НесуществующийПродукт");
+
+        assertThat(results).isEmpty();
+    }
+
+    /**
+     * Проверяет, что фильтрация по бренду возвращает совпадающие товары.
+     */
+    @Test
+    void filterByBrandTest() {
+        Product product = createTestProduct();
+        when(productRepository.findByBrand("ТестБренд")).thenReturn(List.of(product));
+
+        List<Product> results = productService.findByBrand("ТестБренд");
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getBrand()).isEqualTo("ТестБренд");
+    }
+
+    /**
+     * Проверяет, что фильтрация по бренду без совпадений возвращает пустой список.
+     */
+    @Test
+    void filterByBrandWithNoMatchesTest() {
+        when(productRepository.findByBrand("НесуществующийБренд")).thenReturn(List.of());
+
+        List<Product> results = productService.findByBrand("НесуществующийБренд");
+
+        assertThat(results).isEmpty();
+    }
+
+    /**
+     * Проверяет, что фильтрация по категории возвращает совпадающие товары.
+     */
+    @Test
+    void filterByCategoryTest() {
+        Product product = createTestProduct();
+        when(productRepository.findByCategory(testCategory)).thenReturn(List.of(product));
+
+        List<Product> results = productService.findByCategory(testCategory);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getCategory()).isEqualTo(testCategory);
+    }
+
+    /**
+     * Проверяет, что фильтрация по диапазону цен возвращает корректные товары.
+     */
+    @Test
+    void filterByPriceRangeTest() {
+        Product product = createTestProduct();
+        when(productRepository.findByPriceRange(50.0, 150.0)).thenReturn(List.of(product));
+
+        List<Product> results = productService.findByPriceRange(50.0, 150.0);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getPrice()).isBetween(50.0, 150.0);
+    }
+
+    /**
+     * Проверяет, что фильтрация по диапазону цен с min > max вызывает исключение.
+     */
+    @Test
+    void filterByPriceRangeWithMinGreaterThanMaxTest() {
+        assertThatThrownBy(() -> productService.findByPriceRange(150.0, 50.0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Минимальная цена не может превышать максимальную");
+    }
+
+    /**
+     * Проверяет, что при повторном запросе товара по ID используется кэш.
+     */
+    @Test
+    void getProductByIdTwiceTest() {
+        Long productId = 1L;
+        Product product = createTestProduct();
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+
+        productService.getProductById(productId);
+
+        productService.getProductById(productId);
+
+        verify(productRepository, times(1)).findById(productId);
+    }
+
+    /**
+     * Проверяет, что после добавления нового товара кэш поисковых запросов очищается.
+     */
+    @Test
+    void addProductWithSearchCacheClearedTest() {
+        Product productToAdd = createTestProductWithoutTimestamps();
+        Product savedProduct = mockProductWithTimestamps();
+        when(productRepository.save(any(Product.class))).thenReturn(savedProduct);
+        when(productRepository.findAll()).thenReturn(List.of(savedProduct));
+
+        productService.searchProducts("ТестПродукт");
+
+        productService.addProduct(productToAdd);
+
+        productService.searchProducts("ТестПродукт");
+
+        verify(productRepository, times(2)).findAll();
+    }
+
+    /**
+     * Проверяет, что после обновления товара кэш поисковых запросов очищается.
+     */
+    @Test
+    void updateProductWithSearchCacheClearedTest() {
+        Product product = createTestProduct();
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.save(any())).thenReturn(product);
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        productService.searchProducts("ТестПродукт");
+
+        productService.updateProduct(product);
+
+        productService.searchProducts("ТестПродукт");
+
+        verify(productRepository, times(2)).findAll();
+    }
+
+    /**
+     * Проверяет, что после удаления товара кэш поисковых запросов очищается.
+     */
+    @Test
+    void deleteProductWithSearchCacheClearedTest() {
+        Long productId = 1L;
+        Product product = createTestProduct();
+        when(productRepository.deleteById(productId)).thenReturn(true);
+        when(productRepository.findAll()).thenReturn(List.of(product), List.of());
+
+        productService.searchProducts("ТестПродукт");
+
+        productService.deleteProduct(productId);
+
+        productService.searchProducts("ТестПродукт");
+
+        verify(productRepository, times(2)).findAll();
+    }
+
+    /**
+     * Проверяет, что метод getAvailableCategories возвращает предопределенные категории.
+     */
+    @Test
+    void getAvailableCategoriesTest() {
+        List<Category> categories = productService.getAvailableCategories();
+
+        assertThat(categories).hasSize(5);
+        assertThat(categories).extracting(Category::getName)
+                .contains("Электроника", "Книги", "Одежда", "Дом", "Спорт");
+    }
+
+    /**
+     * Проверяет, что метод getAllProducts возвращает все товары из репозитория.
+     */
+    @Test
+    void getAllProductsTest() {
+        Product product1 = createTestProduct();
+        Product product2 = new Product(2L, "Другой товар", "Описание",
+                200.0, "Бренд2", testCategory, 5);
+        when(productRepository.findAll()).thenReturn(List.of(product1, product2));
+
+        List<Product> results = productService.getAllProducts();
+
+        assertThat(results).hasSize(2);
+        assertThat(results).contains(product1, product2);
+    }
+
+    /**
+     * Проверяет, что метод getTotalProducts возвращает правильное количество товаров.
+     */
+    @Test
+    void getTotalProductsTest() {
+        Product product1 = createTestProduct();
+        Product product2 = new Product(2L, "Другой товар", "Описание",
+                200.0, "Бренд2", testCategory, 5);
+        when(productRepository.findAll()).thenReturn(List.of(product1, product2));
+
+        int total = productService.getTotalProducts();
+
+        assertThat(total).isEqualTo(2);
+    }
+
+    /**
+     * Проверяет, что метод getSystemMetrics возвращает корректную структуру метрик.
+     */
+    @Test
+    void getSystemMetricsTest() {
+        Product product = createTestProduct();
+        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        productService.getAllProducts();
+        productService.getProductById(1L);
+        productService.searchProducts("ТестПродукт");
+
+        Map<String, Object> metrics = productService.getSystemMetrics();
+
+        assertThat(metrics).containsKeys("totalProducts", "totalRequests", "systemUptime",
+                "productCacheSize", "searchCacheSize", "cacheHitRate", "requestCounts", "performance");
+
+        assertThat((int) metrics.get("totalProducts")).isEqualTo(1);
+        assertThat((long) metrics.get("totalRequests")).isGreaterThanOrEqualTo(3L);
+    }
+
+    /**
+     * Проверяет, что при обновлении существующего товара операция завершается успешно и обновляется временная метка.
+     */
+    @Test
+    void updateExistingProductTest() {
+        Product product = createTestProduct();
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.save(any())).thenAnswer(invocation -> {
+            Product p = invocation.getArgument(0);
+            p.setUpdatedAt(LocalDateTime.now());
+            return p;
+        });
+
+        boolean result = productService.updateProduct(product);
+
+        assertThat(result).isTrue();
+        assertThat(product.getUpdatedAt()).isNotNull();
+    }
+
+    /**
+     * Проверяет, что при обновлении несуществующего товара операция завершается неуспешно.
+     */
+    @Test
+    void updateNonExistingProductTest() {
+        Product product = createTestProduct();
+        product.setId(999L);
+        when(productRepository.findById(999L)).thenReturn(Optional.empty());
+
+        boolean result = productService.updateProduct(product);
+
+        assertThat(result).isFalse();
+    }
+
+    /**
+     * Проверяет, что при обновлении товара с null-ID выбрасывается исключение.
+     */
+    @Test
+    void updateProductWithNullIdTest() {
+        Product product = createTestProduct();
+        product.setId(null);
+
+        assertThatThrownBy(() -> productService.updateProduct(product))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ID товара должен быть положительным");
+    }
+
+    /**
+     * Создаёт тестовый товар без временных меток.
+     */
+    private Product createTestProductWithoutTimestamps() {
+        return new Product(null, "Тестовый товар", "Тестовое описание",
+                100.0, "ТестБренд", testCategory, 10);
+    }
+
+    /**
+     * Создаёт тестовый товар с установленными временными метками.
+     */
+    private Product mockProductWithTimestamps() {
+        Product product = new Product(1L, "Тестовый товар", "Тестовое описание",
+                100.0, "ТестБренд", testCategory, 10);
+        product.setCreatedAt(LocalDateTime.now().minusHours(1));
+        product.setUpdatedAt(LocalDateTime.now());
+        return product;
+    }
+
+    /**
+     * Вспомогательный метод для создания тестового товара.
+     *
+     * @return тестовый товар
+     */
+    private Product createTestProduct() {
+        return new Product(1L, "Тестовый товар", "Тестовое описание",
+                100.0, "ТестБренд", testCategory, 10);
+    }
+}
