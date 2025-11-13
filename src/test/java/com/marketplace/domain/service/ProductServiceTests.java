@@ -14,6 +14,7 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -44,17 +45,25 @@ class ProductServiceTests {
     @Test
     void addProductWithTimestampsTest() {
         Product product = createTestProductWithoutTimestamps();
-        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> {
-            Product p = invocation.getArgument(0);
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> {
+            Product p = inv.getArgument(0);
             p.setId(1L);
             return p;
         });
 
         Product result = productService.addProduct(product);
 
-        assertThat(result.getCreatedAt()).isNotNull();
-        assertThat(result.getUpdatedAt()).isNotNull();
-        assertThat(result.getCreatedAt()).isEqualTo(result.getUpdatedAt());
+        assertSoftly(softly -> {
+            softly.assertThat(result.getCreatedAt())
+                    .as("Время создания должно быть установлено")
+                    .isNotNull();
+            softly.assertThat(result.getUpdatedAt())
+                    .as("Время обновления должно быть установлено")
+                    .isNotNull();
+            softly.assertThat(result.getCreatedAt())
+                    .as("Время создания и обновления должны совпадать при создании")
+                    .isEqualTo(result.getUpdatedAt());
+        });
     }
 
     /**
@@ -120,8 +129,14 @@ class ProductServiceTests {
 
         Product result = productService.getProductById(productId);
 
-        assertThat(result).isNotNull();
-        assertThat(result).isEqualTo(expectedProduct);
+        assertSoftly(softly -> {
+            softly.assertThat(result)
+                    .as("Результат не должен быть null")
+                    .isNotNull();
+            softly.assertThat(result)
+                    .as("Возвращённый товар должен совпадать с ожидаемым")
+                    .isEqualTo(expectedProduct);
+        });
     }
 
     /**
@@ -162,6 +177,84 @@ class ProductServiceTests {
         boolean result = productService.deleteProduct(productId);
 
         assertThat(result).isFalse();
+    }
+
+    /**
+     * Проверяет, что фильтрация по-существующему ID категории возвращает корректные товары.
+     */
+    @Test
+    void findByCategoryIdWithValidIdTest() {
+        Long categoryId = 1L;
+        Category realCategory = getRealCategoryById(categoryId);
+        Product product = new Product(1L, "Ноутбук", "Мощный ноутбук", 50000.0, "BrandX",
+                realCategory, 5);
+        when(productRepository.findByCategory(realCategory)).thenReturn(List.of(product));
+
+        List<Product> results = productService.findByCategoryId(categoryId);
+
+        assertSoftly(softly -> {
+            softly.assertThat(results)
+                    .as("Должен быть найден ровно один товар")
+                    .hasSize(1);
+            softly.assertThat(results.get(0).getCategory().getId())
+                    .as("ID категории у найденного товара должен совпадать с запрошенным")
+                    .isEqualTo(categoryId);
+        });
+        verify(productRepository, times(1)).findByCategory(realCategory);
+    }
+
+    /**
+     * Проверяет, что при фильтрации по-несуществующему ID категории выбрасывается исключение.
+     */
+    @Test
+    void findByCategoryIdWithNonExistentIdTest() {
+        Long invalidCategoryId = 999L;
+
+        assertThatThrownBy(() -> productService.findByCategoryId(invalidCategoryId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Категория с ID " + invalidCategoryId + " не найдена");
+    }
+
+    /**
+     * Проверяет, что при фильтрации по null ID категории выбрасывается исключение.
+     */
+    @Test
+    void findByCategoryIdWithNullIdTest() {
+        assertThatThrownBy(() -> productService.findByCategoryId(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ID категории должен быть положительным числом");
+    }
+
+    /**
+     * Проверяет, что при фильтрации по-неположительному ID категории выбрасывается исключение.
+     */
+    @Test
+    void findByCategoryIdWithNonPositiveIdTest() {
+        assertThatThrownBy(() -> productService.findByCategoryId(0L))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ID категории должен быть положительным числом");
+
+        assertThatThrownBy(() -> productService.findByCategoryId(-5L))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ID категории должен быть положительным числом");
+    }
+
+    /**
+     * Проверяет, что при повторном запросе по ID категории используется кэш.
+     */
+    @Test
+    void findByCategoryIdCachingTest() {
+        Long categoryId = 1L;
+        Category realCategory = getRealCategoryById(categoryId); // ← Вот так!
+        Product product = new Product(1L, "Ноутбук", "Мощный ноутбук", 50000.0, "BrandX",
+                realCategory, 5);
+        when(productRepository.findByCategory(realCategory)).thenReturn(List.of(product));
+
+        productService.findByCategoryId(categoryId);
+
+        productService.findByCategoryId(categoryId);
+
+        verify(productRepository, times(1)).findByCategory(realCategory);
     }
 
     /**
@@ -377,9 +470,15 @@ class ProductServiceTests {
     void getAvailableCategoriesTest() {
         List<Category> categories = productService.getAvailableCategories();
 
-        assertThat(categories).hasSize(5);
-        assertThat(categories).extracting(Category::getName)
-                .contains("Электроника", "Книги", "Одежда", "Дом", "Спорт");
+        assertSoftly(softly -> {
+            softly.assertThat(categories)
+                    .as("Количество предопределённых категорий")
+                    .hasSize(5);
+            softly.assertThat(categories)
+                    .as("Названия категорий")
+                    .extracting(Category::getName)
+                    .contains("Электроника", "Книги", "Одежда", "Дом", "Спорт");
+        });
     }
 
     /**
@@ -394,8 +493,14 @@ class ProductServiceTests {
 
         List<Product> results = productService.getAllProducts();
 
-        assertThat(results).hasSize(2);
-        assertThat(results).contains(product1, product2);
+        assertSoftly(softly -> {
+            softly.assertThat(results)
+                    .as("Общее количество товаров")
+                    .hasSize(2);
+            softly.assertThat(results)
+                    .as("Список товаров должен содержать ожидаемые экземпляры")
+                    .contains(product1, product2);
+        });
     }
 
     /**
@@ -428,11 +533,20 @@ class ProductServiceTests {
 
         Map<String, Object> metrics = productService.getSystemMetrics();
 
-        assertThat(metrics).containsKeys("totalProducts", "totalRequests", "systemUptime",
-                "productCacheSize", "searchCacheSize", "cacheHitRate", "requestCounts", "performance");
+        assertSoftly(softly -> {
+            softly.assertThat(metrics)
+                    .as("Метрики должны содержать все ожидаемые ключи")
+                    .containsKeys("totalProducts", "totalRequests", "systemUptime",
+                            "productCacheSize", "searchCacheSize", "cacheHitRate", "requestCounts", "performance");
 
-        assertThat((int) metrics.get("totalProducts")).isEqualTo(1);
-        assertThat((long) metrics.get("totalRequests")).isGreaterThanOrEqualTo(3L);
+            softly.assertThat((int) metrics.get("totalProducts"))
+                    .as("Общее количество товаров")
+                    .isEqualTo(1);
+
+            softly.assertThat((long) metrics.get("totalRequests"))
+                    .as("Общее количество запросов должно быть не меньше 3")
+                    .isGreaterThanOrEqualTo(3L);
+        });
     }
 
     /**
@@ -442,16 +556,22 @@ class ProductServiceTests {
     void updateExistingProductTest() {
         Product product = createTestProduct();
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
-        when(productRepository.save(any())).thenAnswer(invocation -> {
-            Product p = invocation.getArgument(0);
+        when(productRepository.save(any())).thenAnswer(inv -> {
+            Product p = inv.getArgument(0);
             p.setUpdatedAt(LocalDateTime.now());
             return p;
         });
 
         boolean result = productService.updateProduct(product);
 
-        assertThat(result).isTrue();
-        assertThat(product.getUpdatedAt()).isNotNull();
+        assertSoftly(softly -> {
+            softly.assertThat(result)
+                    .as("Обновление должно завершиться успешно")
+                    .isTrue();
+            softly.assertThat(product.getUpdatedAt())
+                    .as("Временная метка обновления должна быть установлена")
+                    .isNotNull();
+        });
     }
 
     /**
@@ -508,5 +628,20 @@ class ProductServiceTests {
     private Product createTestProduct() {
         return new Product(1L, "Тестовый товар", "Тестовое описание",
                 100.0, "ТестБренд", testCategory, 10);
+    }
+
+    /**
+     * Вспомогательный метод для получения категории по её идентификатору.
+     * Используется в тестах для обеспечения согласованности
+     * между моками и реальными объектами.
+     *
+     * @param id идентификатор категории
+     * @return категория с указанным ID
+     */
+    private Category getRealCategoryById(Long id) {
+        return productService.getAvailableCategories().stream()
+                .filter(cat -> cat.getId().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 }

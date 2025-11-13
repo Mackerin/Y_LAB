@@ -12,6 +12,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.mockito.Mockito.*;
 
 /**
@@ -44,10 +45,23 @@ class UserServiceTests {
 
         boolean result = userService.login(username, password);
 
-        assertThat(result).isTrue();
-        assertThat(userService.isLoggedIn()).isTrue();
-        assertThat(userService.isAdmin()).isTrue();
-        assertThat(userService.getActiveUsersCount()).isEqualTo(1);
+        assertSoftly(softly -> {
+            softly.assertThat(result)
+                    .as("Результат входа должен быть успешным")
+                    .isTrue();
+
+            softly.assertThat(userService.isLoggedIn())
+                    .as("Пользователь должен считаться авторизованным")
+                    .isTrue();
+
+            softly.assertThat(userService.isAdmin())
+                    .as("Пользователь должен иметь права администратора")
+                    .isTrue();
+
+            softly.assertThat(userService.getActiveUsersCount())
+                    .as("Счётчик активных пользователей должен быть равен 1")
+                    .isEqualTo(1);
+        });
     }
 
     /**
@@ -62,9 +76,19 @@ class UserServiceTests {
 
         boolean result = userService.login(username, "wrongPass");
 
-        assertThat(result).isFalse();
-        assertThat(userService.isLoggedIn()).isFalse();
-        assertThat(userService.getActiveUsersCount()).isEqualTo(0);
+        assertSoftly(softly -> {
+            softly.assertThat(result)
+                    .as("Результат входа должен быть неуспешным при неверном пароле")
+                    .isFalse();
+
+            softly.assertThat(userService.isLoggedIn())
+                    .as("Пользователь не должен считаться авторизованным")
+                    .isFalse();
+
+            softly.assertThat(userService.getActiveUsersCount())
+                    .as("Счётчик активных пользователей должен оставаться равным 0")
+                    .isEqualTo(0);
+        });
     }
 
     /**
@@ -80,9 +104,19 @@ class UserServiceTests {
 
         userService.logout();
 
-        assertThat(userService.isLoggedIn()).isFalse();
-        assertThat(userService.getCurrentUsername()).isNull();
-        assertThat(userService.getActiveUsersCount()).isEqualTo(0);
+        assertSoftly(softly -> {
+            softly.assertThat(userService.isLoggedIn())
+                    .as("После выхода пользователь не должен быть авторизован")
+                    .isFalse();
+
+            softly.assertThat(userService.getCurrentUsername())
+                    .as("Имя текущего пользователя должно быть null после выхода")
+                    .isNull();
+
+            softly.assertThat(userService.getActiveUsersCount())
+                    .as("Счётчик активных пользователей должен быть сброшен до 0")
+                    .isEqualTo(0);
+        });
     }
 
     /**
@@ -96,8 +130,15 @@ class UserServiceTests {
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
         userService.login(username, password);
 
-        assertThat(userService.isAdmin()).isFalse();
-        assertThat(userService.getActiveUsersCount()).isEqualTo(1);
+        assertSoftly(softly -> {
+            softly.assertThat(userService.isAdmin())
+                    .as("Обычный пользователь не должен иметь прав администратора")
+                    .isFalse();
+
+            softly.assertThat(userService.getActiveUsersCount())
+                    .as("После входа обычного пользователя счётчик активных должен быть 1")
+                    .isEqualTo(1);
+        });
     }
 
     /**
@@ -136,8 +177,16 @@ class UserServiceTests {
         when(userRepository.findByUsername("unknownUser")).thenReturn(Optional.empty());
 
         boolean result = userService.login("unknownUser", "pass");
-        assertThat(result).isFalse();
-        assertThat(userService.getActiveUsersCount()).isEqualTo(0);
+
+        assertSoftly(softly -> {
+            softly.assertThat(result)
+                    .as("Вход несуществующего пользователя должен завершиться неуспешно")
+                    .isFalse();
+
+            softly.assertThat(userService.getActiveUsersCount())
+                    .as("Счётчик активных пользователей не должен увеличиться")
+                    .isEqualTo(0);
+        });
     }
 
     /**
@@ -150,8 +199,16 @@ class UserServiceTests {
         when(userRepository.findByUsername("user")).thenReturn(Optional.of(user));
 
         boolean result = userService.login("user", "pass");
-        assertThat(result).isFalse();
-        assertThat(userService.getActiveUsersCount()).isEqualTo(0);
+
+        assertSoftly(softly -> {
+            softly.assertThat(result)
+                    .as("Вход неактивного пользователя должен завершиться неуспешно")
+                    .isFalse();
+
+            softly.assertThat(userService.getActiveUsersCount())
+                    .as("Счётчик активных пользователей не должен увеличиться")
+                    .isEqualTo(0);
+        });
     }
 
     /**
