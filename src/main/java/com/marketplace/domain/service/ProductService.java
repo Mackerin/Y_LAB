@@ -238,6 +238,36 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
+     * Находит категорию по её идентификатору.
+     *
+     * @param categoryId идентификатор категории
+     * @return категория, если найдена
+     * @throws IllegalArgumentException если категория с указанным ID не существует
+     */
+    private Category findCategoryById(Long categoryId) {
+        if (categoryId == null || categoryId <= 0) {
+            throw new IllegalArgumentException("ID категории должен быть положительным числом");
+        }
+        return getAvailableCategories().stream()
+                .filter(cat -> cat.getId().equals(categoryId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Категория с ID " + categoryId + " не найдена"));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<Product> findByCategoryId(Long categoryId) {
+        long startTime = System.currentTimeMillis();
+        Category category = findCategoryById(categoryId);
+        String key = "category:" + categoryId;
+        List<Product> result = getCachedOrCompute(key, () -> productRepository.findByCategory(category));
+        recordRequest(FILTER_REQ, System.currentTimeMillis() - startTime);
+        return result;
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override

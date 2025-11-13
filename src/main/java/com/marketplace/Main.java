@@ -17,11 +17,6 @@ import static com.marketplace.constants.UserConstants.*;
  */
 public class Main {
 
-    private static FileDataPersistence dataPersistence;
-    private static InMemoryProductRepository productRepository;
-    private static InMemoryUserRepository userRepository;
-    private static InMemoryAuditRepository auditRepository;
-
     /**
      * Точка входа в консольное приложение.
      * Выполняет инициализацию компонентов, загрузку данных и запуск интерфейса меню.
@@ -31,17 +26,18 @@ public class Main {
     public static void main(String[] args) {
         System.out.println("=== Запуск Сервиса каталога товаров ===");
 
-        dataPersistence = new FileDataPersistence();
+        FileDataPersistence dataPersistence = new FileDataPersistence();
+        InMemoryProductRepository productRepository = new InMemoryProductRepository();
+        InMemoryUserRepository userRepository = new InMemoryUserRepository();
+        InMemoryAuditRepository auditRepository = new InMemoryAuditRepository();
 
-        initializeRepositories();
-
-        loadData();
+        loadData(dataPersistence, productRepository, userRepository, auditRepository);
 
         ProductService productService = new ProductService(productRepository);
         UserService userService = new UserService(userRepository);
         AuditService auditService = new AuditService(auditRepository);
 
-        addShutdownHook();
+        addShutdownHook(dataPersistence, productRepository, userRepository, auditRepository);
 
         ConsoleMenu consoleMenu = new ConsoleMenu(productService, userService, auditService);
 
@@ -50,27 +46,21 @@ public class Main {
     }
 
     /**
-     * Инициализирует все in-memory репозитории.
-     * Создаёт новые экземпляры репозиториев для товаров, пользователей и записей аудита.
-     */
-    private static void initializeRepositories() {
-        productRepository = new InMemoryProductRepository();
-        userRepository = new InMemoryUserRepository();
-        auditRepository = new InMemoryAuditRepository();
-    }
-
-    /**
      * Загружает данные из файлов в соответствующие репозитории.
      * Если пользователи отсутствуют, создаются пользователи по умолчанию.
      */
-    private static void loadData() {
+    private static void loadData(
+            FileDataPersistence dataPersistence,
+            InMemoryProductRepository productRepository,
+            InMemoryUserRepository userRepository,
+            InMemoryAuditRepository auditRepository) {
         System.out.println("\n--- Загрузка данных ---");
 
         productRepository.loadProducts(dataPersistence.loadProducts());
 
         var loadedUsers = dataPersistence.loadUsers();
         if (loadedUsers.isEmpty()) {
-            initializeDefaultUsers();
+            initializeDefaultUsers(userRepository);
         } else {
             userRepository.loadUsers(loadedUsers);
         }
@@ -84,35 +74,41 @@ public class Main {
      * Создаёт пользователей по умолчанию (admin и user) и сохраняет их в репозиторий.
      * Вызывается при первом запуске приложения или отсутствии сохранённых пользователей.
      */
-    private static void initializeDefaultUsers() {
+    private static void initializeDefaultUsers(InMemoryUserRepository userRepository) {
         userRepository.save(new User(ADMIN_ID, ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_ROLE));
         userRepository.save(new User(USER_ID, USER_USERNAME, USER_PASSWORD, USER_ROLE));
         System.out.println("✓ Созданы пользователи по умолчанию");
     }
 
     /**
-     * Сохраняет все данные в файлы.
-     * Вызывается автоматически при завершении работы приложения.
-     */
-    private static void saveData() {
-        System.out.println("\n--- Сохранение данных ---");
-
-        dataPersistence.saveProducts(productRepository.getAllProductsForPersistence());
-        dataPersistence.saveUsers(userRepository.getAllUsersForPersistence());
-        dataPersistence.saveAuditLogs(auditRepository.getAllAuditLogsForPersistence());
-
-        System.out.println("--- Данные сохранены ---");
-    }
-
-    /**
      * Регистрирует обработчик завершения работы JVM для гарантированного сохранения данных
      * даже при аварийном завершении приложения.
      */
-    private static void addShutdownHook() {
+    private static void addShutdownHook(
+            FileDataPersistence dataPersistence,
+            InMemoryProductRepository productRepository,
+            InMemoryUserRepository userRepository,
+            InMemoryAuditRepository auditRepository) {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             System.out.println("\nЗавершение работы... Сохранение данных...");
-            saveData();
+            saveData(dataPersistence, productRepository, userRepository, auditRepository);
             System.out.println("✓ Данные успешно сохранены. До свидания!");
         }));
+    }
+
+    /**
+     * Сохраняет все данные в файлы.
+     * Вызывается автоматически при завершении работы приложения.
+     */
+    private static void saveData(
+            FileDataPersistence dataPersistence,
+            InMemoryProductRepository productRepository,
+            InMemoryUserRepository userRepository,
+            InMemoryAuditRepository auditRepository) {
+        System.out.println("\n--- Сохранение данных ---");
+        dataPersistence.saveProducts(productRepository.getAllProductsForPersistence());
+        dataPersistence.saveUsers(userRepository.getAllUsersForPersistence());
+        dataPersistence.saveAuditLogs(auditRepository.getAllAuditLogsForPersistence());
+        System.out.println("--- Данные сохранены ---");
     }
 }

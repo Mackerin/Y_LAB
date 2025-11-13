@@ -78,6 +78,15 @@ public interface ProductUseCase {
     List<Product> findByCategory(Category category);
 
     /**
+     * Находит товары по идентификатору категории.
+     *
+     * @param categoryId идентификатор категории
+     * @return список товаров в указанной категории
+     * @throws IllegalArgumentException если категория с указанным ID не существует
+     */
+    List<Product> findByCategoryId(Long categoryId);
+
+    /**
      * Находит товары в заданном ценовом диапазоне.
      *
      * @param minPrice минимальная цена
