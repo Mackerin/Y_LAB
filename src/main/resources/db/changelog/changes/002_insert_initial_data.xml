@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Вставка категорий -->
+    <changeSet id="1" author="dan_e">
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Электроника"/>
+            <column name="description" value="Электронные устройства"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Книги"/>
+            <column name="description" value="Книги и журналы"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Одежда"/>
+            <column name="description" value="Одежда и аксессуары"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Дом"/>
+            <column name="description" value="Товары для дома и сада"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Спорт"/>
+            <column name="description" value="Спортивное оборудование"/>
+        </insert>
+    </changeSet>
+
+    <!-- Вставка пользователей -->
+    <changeSet id="2" author="dan_e">
+        <insert tableName="users" schemaName="entity">
+            <column name="username" value="admin"/>
+            <column name="password" value="adminPass"/>
+            <column name="role" value="ADMIN"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+        <insert tableName="users" schemaName="entity">
+            <column name="username" value="user"/>
+            <column name="password" value="userPass"/>
+            <column name="role" value="USER"/>
+            <column name="is_active" valueBoolean="true"/>
+        </insert>
+    </changeSet>
+
+    <!-- Вставка продуктов -->
+    <changeSet id="3" author="dan_e">
+        <sql>
+            INSERT INTO entity.products (name, description, brand, price, category_id, stock_quantity)
+            VALUES
+            ('Смартфон', 'Флагманский смартфон с 5G', 'TechBrand', 799.99,
+            (SELECT id FROM entity.categories WHERE name='Электроника'), 25);
+
+            INSERT INTO entity.products (name, description, brand, price, category_id, stock_quantity)
+            VALUES
+            ('Роман ''Война и мир''', 'Классическое издание', 'Издательство Литература', 599.00,
+            (SELECT id FROM entity.categories WHERE name='Книги'), 100);
+
+            INSERT INTO entity.products (name, description, brand, price, category_id, stock_quantity)
+            VALUES
+            ('Футболка', 'Хлопковая футболка', 'FashionCo', 999.00,
+            (SELECT id FROM entity.categories WHERE name='Одежда'), 50);
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

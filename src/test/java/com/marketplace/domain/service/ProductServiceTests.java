@@ -9,6 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTests {
+
     @Mock
     private ProductRepository productRepository;
     private ProductService productService;
@@ -73,7 +75,7 @@ class ProductServiceTests {
     void addProductWithEmptyOrNullNameTest() {
         Product emptyNameProduct = new Product();
         emptyNameProduct.setName("");
-        emptyNameProduct.setPrice(100.0);
+        emptyNameProduct.setPrice(new BigDecimal("100.00"));
         emptyNameProduct.setStockQuantity(10);
         emptyNameProduct.setCategory(testCategory);
 
@@ -83,7 +85,7 @@ class ProductServiceTests {
 
         Product nullNameProduct = new Product();
         nullNameProduct.setName(null);
-        nullNameProduct.setPrice(100.0);
+        nullNameProduct.setPrice(new BigDecimal("100.00"));
         nullNameProduct.setStockQuantity(10);
         nullNameProduct.setCategory(testCategory);
 
@@ -109,7 +111,7 @@ class ProductServiceTests {
 
         Product negativePriceProduct = new Product();
         negativePriceProduct.setName("Товар с отрицательной ценой");
-        negativePriceProduct.setPrice(-10.0);
+        negativePriceProduct.setPrice(new BigDecimal("-10.00"));
         negativePriceProduct.setStockQuantity(5);
         negativePriceProduct.setCategory(testCategory);
 
@@ -186,7 +188,8 @@ class ProductServiceTests {
     void findByCategoryIdWithValidIdTest() {
         Long categoryId = 1L;
         Category realCategory = getRealCategoryById(categoryId);
-        Product product = new Product(1L, "Ноутбук", "Мощный ноутбук", 50000.0, "BrandX",
+        Product product = new Product(1L, "Ноутбук", "Мощный ноутбук", new BigDecimal("50000.00"),
+                "BrandX",
                 realCategory, 5);
         when(productRepository.findByCategory(realCategory)).thenReturn(List.of(product));
 
@@ -245,13 +248,13 @@ class ProductServiceTests {
     @Test
     void findByCategoryIdCachingTest() {
         Long categoryId = 1L;
-        Category realCategory = getRealCategoryById(categoryId); // ← Вот так!
-        Product product = new Product(1L, "Ноутбук", "Мощный ноутбук", 50000.0, "BrandX",
+        Category realCategory = getRealCategoryById(categoryId);
+        Product product = new Product(1L, "Ноутбук", "Мощный ноутбук", new BigDecimal("50000.00"),
+                "BrandX",
                 realCategory, 5);
         when(productRepository.findByCategory(realCategory)).thenReturn(List.of(product));
 
         productService.findByCategoryId(categoryId);
-
         productService.findByCategoryId(categoryId);
 
         verify(productRepository, times(1)).findByCategory(realCategory);
@@ -263,7 +266,7 @@ class ProductServiceTests {
     @Test
     void searchProductsByNameTest() {
         Product product = createTestProduct();
-        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.searchByKeyword("Тест")).thenReturn(List.of(product));
 
         List<Product> results = productService.searchProducts("Тест");
 
@@ -277,7 +280,7 @@ class ProductServiceTests {
     @Test
     void searchProductsByDescriptionTest() {
         Product product = createTestProduct();
-        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.searchByKeyword("Тестовое")).thenReturn(List.of(product));
 
         List<Product> results = productService.searchProducts("Тестовое");
 
@@ -291,7 +294,7 @@ class ProductServiceTests {
     @Test
     void searchProductsByBrandTest() {
         Product product = createTestProduct();
-        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.searchByKeyword("ТестБренд")).thenReturn(List.of(product));
 
         List<Product> results = productService.searchProducts("ТестБренд");
 
@@ -318,8 +321,7 @@ class ProductServiceTests {
      */
     @Test
     void searchWithNoMatchesTest() {
-        Product product = createTestProduct();
-        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.searchByKeyword("НесуществующийПродукт")).thenReturn(List.of());
 
         List<Product> results = productService.searchProducts("НесуществующийПродукт");
 
@@ -372,12 +374,13 @@ class ProductServiceTests {
     @Test
     void filterByPriceRangeTest() {
         Product product = createTestProduct();
-        when(productRepository.findByPriceRange(50.0, 150.0)).thenReturn(List.of(product));
+        when(productRepository.findByPriceRange(new BigDecimal("50.00"), new BigDecimal("150.00")))
+                .thenReturn(List.of(product));
 
-        List<Product> results = productService.findByPriceRange(50.0, 150.0);
+        List<Product> results = productService.findByPriceRange(new BigDecimal("50.00"), new BigDecimal("150.00"));
 
         assertThat(results).hasSize(1);
-        assertThat(results.get(0).getPrice()).isBetween(50.0, 150.0);
+        assertThat(results.get(0).getPrice()).isBetween(new BigDecimal("50.00"), new BigDecimal("150.00"));
     }
 
     /**
@@ -385,7 +388,8 @@ class ProductServiceTests {
      */
     @Test
     void filterByPriceRangeWithMinGreaterThanMaxTest() {
-        assertThatThrownBy(() -> productService.findByPriceRange(150.0, 50.0))
+        assertThatThrownBy(() -> productService.findByPriceRange(new BigDecimal("150.00"),
+                new BigDecimal("50.00")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Минимальная цена не может превышать максимальную");
     }
@@ -400,7 +404,6 @@ class ProductServiceTests {
         when(productRepository.findById(productId)).thenReturn(Optional.of(product));
 
         productService.getProductById(productId);
-
         productService.getProductById(productId);
 
         verify(productRepository, times(1)).findById(productId);
@@ -414,15 +417,13 @@ class ProductServiceTests {
         Product productToAdd = createTestProductWithoutTimestamps();
         Product savedProduct = mockProductWithTimestamps();
         when(productRepository.save(any(Product.class))).thenReturn(savedProduct);
-        when(productRepository.findAll()).thenReturn(List.of(savedProduct));
+        when(productRepository.searchByKeyword("ТестПродукт")).thenReturn(List.of(savedProduct));
 
         productService.searchProducts("ТестПродукт");
-
         productService.addProduct(productToAdd);
-
         productService.searchProducts("ТестПродукт");
 
-        verify(productRepository, times(2)).findAll();
+        verify(productRepository, times(2)).searchByKeyword("ТестПродукт");
     }
 
     /**
@@ -433,15 +434,13 @@ class ProductServiceTests {
         Product product = createTestProduct();
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(productRepository.save(any())).thenReturn(product);
-        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.searchByKeyword("ТестПродукт")).thenReturn(List.of(product));
 
         productService.searchProducts("ТестПродукт");
-
         productService.updateProduct(product);
-
         productService.searchProducts("ТестПродукт");
 
-        verify(productRepository, times(2)).findAll();
+        verify(productRepository, times(2)).searchByKeyword("ТестПродукт");
     }
 
     /**
@@ -452,15 +451,13 @@ class ProductServiceTests {
         Long productId = 1L;
         Product product = createTestProduct();
         when(productRepository.deleteById(productId)).thenReturn(true);
-        when(productRepository.findAll()).thenReturn(List.of(product), List.of());
+        when(productRepository.searchByKeyword("ТестПродукт")).thenReturn(List.of(product), List.of());
 
         productService.searchProducts("ТестПродукт");
-
         productService.deleteProduct(productId);
-
         productService.searchProducts("ТестПродукт");
 
-        verify(productRepository, times(2)).findAll();
+        verify(productRepository, times(2)).searchByKeyword("ТестПродукт");
     }
 
     /**
@@ -488,7 +485,7 @@ class ProductServiceTests {
     void getAllProductsTest() {
         Product product1 = createTestProduct();
         Product product2 = new Product(2L, "Другой товар", "Описание",
-                200.0, "Бренд2", testCategory, 5);
+                new BigDecimal("200.00"), "Бренд2", testCategory, 5);
         when(productRepository.findAll()).thenReturn(List.of(product1, product2));
 
         List<Product> results = productService.getAllProducts();
@@ -508,13 +505,8 @@ class ProductServiceTests {
      */
     @Test
     void getTotalProductsTest() {
-        Product product1 = createTestProduct();
-        Product product2 = new Product(2L, "Другой товар", "Описание",
-                200.0, "Бренд2", testCategory, 5);
-        when(productRepository.findAll()).thenReturn(List.of(product1, product2));
-
+        when(productRepository.count()).thenReturn(2L);
         int total = productService.getTotalProducts();
-
         assertThat(total).isEqualTo(2);
     }
 
@@ -526,6 +518,7 @@ class ProductServiceTests {
         Product product = createTestProduct();
         when(productRepository.findAll()).thenReturn(List.of(product));
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.count()).thenReturn(1L);
 
         productService.getAllProducts();
         productService.getProductById(1L);
@@ -606,7 +599,7 @@ class ProductServiceTests {
      */
     private Product createTestProductWithoutTimestamps() {
         return new Product(null, "Тестовый товар", "Тестовое описание",
-                100.0, "ТестБренд", testCategory, 10);
+                new BigDecimal("100.00"), "ТестБренд", testCategory, 10);
     }
 
     /**
@@ -614,7 +607,7 @@ class ProductServiceTests {
      */
     private Product mockProductWithTimestamps() {
         Product product = new Product(1L, "Тестовый товар", "Тестовое описание",
-                100.0, "ТестБренд", testCategory, 10);
+                new BigDecimal("100.00"), "ТестБренд", testCategory, 10);
         product.setCreatedAt(LocalDateTime.now().minusHours(1));
         product.setUpdatedAt(LocalDateTime.now());
         return product;
@@ -627,7 +620,7 @@ class ProductServiceTests {
      */
     private Product createTestProduct() {
         return new Product(1L, "Тестовый товар", "Тестовое описание",
-                100.0, "ТестБренд", testCategory, 10);
+                new BigDecimal("100.00"), "ТестБренд", testCategory, 10);
     }
 
     /**

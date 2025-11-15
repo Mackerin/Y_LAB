@@ -3,6 +3,7 @@ package com.marketplace.application.port.in;
 import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -93,7 +94,7 @@ public interface ProductUseCase {
      * @param maxPrice максимальная цена
      * @return список товаров в ценовом диапазоне
      */
-    List<Product> findByPriceRange(Double minPrice, Double maxPrice);
+    List<Product> findByPriceRange(BigDecimal minPrice, BigDecimal maxPrice);
 
     /**
      * Получает общее количество товаров в каталоге.

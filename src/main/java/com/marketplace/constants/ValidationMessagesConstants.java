@@ -27,9 +27,9 @@ public final class ValidationMessagesConstants {
     public static final String PASSWORD_EMPTY = "Пароль" + CANNOT_BE_EMPTY;
 
     // Audit
+    public static final String AUDIT_USER_ID_NULL = "Идентификатор пользователя не может быть null";
     public static final String AUDIT_USERNAME_EMPTY = "Имя пользователя не может быть null или пустым";
     public static final String ACTION_EMPTY = "Действие не может быть null или пустым";
-    public static final String PRODUCT_DETAILS_EMPTY = "Детали товара не могут быть null или пустыми";
 
     // Общие сообщения
     public static final String PRODUCT_NOT_FOUND_WITH_ID = "Товар не найден с ID: ";

@@ -12,25 +12,28 @@ public interface AuditUseCase {
     /**
      * Записывает в журнал вход пользователя в систему.
      *
+     * @param userId   идентификатор пользователя
      * @param username имя пользователя, выполнившего вход
      */
-    void logLogin(String username);
+    void logLogin(Long userId, String username);
 
     /**
      * Записывает в журнал выход пользователя из системы.
      *
+     * @param userId   идентификатор пользователя
      * @param username имя пользователя, выполнившего выход
      */
-    void logLogout(String username);
+    void logLogout(Long userId, String username);
 
     /**
      * Записывает в журнал действие, связанное с товаром.
      *
+     * @param userId         идентификатор пользователя
      * @param username       имя пользователя, выполнившего действие
-     * @param action         тип действия
+     * @param action         тип действия (например, "PRODUCT_CREATE")
      * @param productDetails детали о товаре
      */
-    void logProductAction(String username, String action, String productDetails);
+    void logProductAction(Long userId, String username, String action, String productDetails, Long productId);
 
     /**
      * Получает все записи журнала аудита.
@@ -40,10 +43,10 @@ public interface AuditUseCase {
     List<AuditLog> getAuditLogs();
 
     /**
-     * Получает записи журнала аудита для указанного пользователя.
+     * Получает записи журнала аудита для указанного пользователя по его идентификатору.
      *
-     * @param username имя пользователя для фильтрации
+     * @param userId идентификатор пользователя для фильтрации
      * @return список записей аудита пользователя
      */
-    List<AuditLog> getUserAuditLogs(String username);
+    List<AuditLog> getUserAuditLogs(Long userId);
 }

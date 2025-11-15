@@ -6,6 +6,7 @@ import com.marketplace.application.port.in.AuditUseCase;
 import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
 
+import java.math.BigDecimal;
 import java.util.function.Function;
 
 import static com.marketplace.constants.ConsoleMessagesConstants.*;
@@ -21,12 +22,12 @@ public class AddProductCommand implements MenuCommand {
     private final Function<String, String> promptFunction;
 
     /**
-     * Конструктор команды.
+     * Конструктор команды с необходимыми зависимостями.
      *
-     * @param productUseCase use case для работы с товарами
-     * @param auditUseCase   use case для аудита
-     * @param userUseCase    use case для пользователей
-     * @param promptFunction функция запроса ввода
+     * @param productUseCase use case для управления товарами
+     * @param auditUseCase   use case для логирования аудита
+     * @param userUseCase    use case для получения данных текущего пользователя
+     * @param promptFunction функция для взаимодействия с пользователем
      */
     public AddProductCommand(ProductUseCase productUseCase,
                              AuditUseCase auditUseCase,
@@ -39,9 +40,8 @@ public class AddProductCommand implements MenuCommand {
     }
 
     /**
-     * Выполняет добавление нового товара:
-     * запрашивает у пользователя данные товара, проверяет корректность категории,
-     * сохраняет товар и записывает событие в журнал аудита.
+     * Выполняет процесс добавления товара - запрашивает данные у пользователя, проверяет корректность категории,
+     * создаёт и сохраняет товар.
      */
     @Override
     public void execute() {
@@ -50,7 +50,7 @@ public class AddProductCommand implements MenuCommand {
         try {
             String name = promptFunction.apply(PROMPT_PRODUCT_NAME);
             String description = promptFunction.apply(PROMPT_DESCRIPTION);
-            Double price = Double.parseDouble(promptFunction.apply(PROMPT_PRICE));
+            BigDecimal price = new BigDecimal(promptFunction.apply(PROMPT_PRICE));
             String brand = promptFunction.apply(PROMPT_PRODUCT_BRAND);
 
             System.out.println("Доступные категории:");
@@ -72,11 +72,14 @@ public class AddProductCommand implements MenuCommand {
             Product product = new Product(null, name, description, price, brand, category, stock);
             Product saved = productUseCase.addProduct(product);
 
-            auditUseCase.logProductAction(
-                    userUseCase.getCurrentUsername(),
-                    "ДОБАВЛЕНИЕ_ТОВАРА",
-                    "Добавлен товар: " + saved.getName()
-            );
+            Long userId = userUseCase.getCurrentUserId();
+            String username = userUseCase.getCurrentUsername();
+
+            if (userId != null && username != null) {
+                auditUseCase.logProductAction(userId, username, "ДОБАВЛЕНИЕ_ТОВАРА",
+                        "Добавлен товар: " + saved.getName(),
+                        saved.getId());
+            }
 
             System.out.println(PRODUCT_ADDED + saved);
 

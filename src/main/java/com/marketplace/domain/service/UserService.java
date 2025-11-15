@@ -7,13 +7,12 @@ import com.marketplace.domain.model.User;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static com.marketplace.constants.UserConstants.*;
+import static com.marketplace.constants.UserConstants.ADMIN_ROLE;
 import static com.marketplace.constants.ValidationMessagesConstants.PASSWORD_EMPTY;
 import static com.marketplace.constants.ValidationMessagesConstants.USERNAME_EMPTY;
 
 /**
- * Доменный сервис для бизнес-логики, связанной с пользователями.
- * Реализует интерфейс UserUseCase и управляет аутентификацией и авторизацией.
+ * Сервис управления пользователями и сессиями. Обеспечивает аутентификацию, управление сессией и проверку прав доступа.
  */
 public class UserService implements UserUseCase {
     private final UserRepository userRepository;
@@ -21,27 +20,35 @@ public class UserService implements UserUseCase {
     private final AtomicInteger activeUsers = new AtomicInteger(0);
 
     /**
-     * Конструктор UserService с зависимостью от репозитория пользователей.
+     * Конструктор сервиса пользователей с заданным репозиторием.
      *
-     * @param userRepository реализация репозитория пользователей
+     * @param userRepository репозиторий для доступа к данным пользователей
      */
     public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
-        initializeDefaultUsers();
     }
 
     /**
-     * {@inheritDoc}
+     * Выполняет аутентификацию пользователя по имени и паролю. При успешной аутентификации устанавливает
+     * текущего пользователя и увеличивает счётчик активных пользователей.
+     *
+     * @param username имя пользователя
+     * @param password пароль
+     * @return true, если аутентификация успешна и пользователь активен
+     * @throws IllegalArgumentException если логин или пароль пусты
      */
     @Override
     public boolean login(String username, String password) {
         validateCredentials(username, password);
 
-        Optional<User> user = userRepository.findByUsername(username);
-        if (user.isPresent() && user.get().getPassword().equals(password) && user.get().isActive()) {
-            this.currentUser = user.get();
-            activeUsers.incrementAndGet();
-            return true;
+        Optional<User> userOpt = userRepository.findByUsername(username);
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            if (password.equals(user.getPassword()) && user.isActive()) {
+                this.currentUser = user;
+                activeUsers.incrementAndGet();
+                return true;
+            }
         }
         return false;
     }
@@ -53,8 +60,8 @@ public class UserService implements UserUseCase {
     public void logout() {
         if (currentUser != null) {
             activeUsers.decrementAndGet();
+            currentUser = null;
         }
-        this.currentUser = null;
     }
 
     /**
@@ -77,6 +84,14 @@ public class UserService implements UserUseCase {
      * {@inheritDoc}
      */
     @Override
+    public User getCurrentUser() {
+        return currentUser;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public String getCurrentUsername() {
         return currentUser != null ? currentUser.getUsername() : null;
     }
@@ -85,8 +100,16 @@ public class UserService implements UserUseCase {
      * {@inheritDoc}
      */
     @Override
+    public Long getCurrentUserId() {
+        return currentUser != null ? currentUser.getId() : null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public int getTotalUsers() {
-        return 2;
+        return Math.toIntExact(userRepository.count());
     }
 
     /**
@@ -98,19 +121,11 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * Инициализирует пользователей по умолчанию.
-     */
-    private void initializeDefaultUsers() {
-        userRepository.save(new User(ADMIN_ID, ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_ROLE));
-        userRepository.save(new User(USER_ID, USER_USERNAME, USER_PASSWORD, USER_ROLE));
-    }
-
-    /**
      * Проверяет корректность учётных данных.
      *
      * @param username имя пользователя
      * @param password пароль
-     * @throws IllegalArgumentException если имя или пароль пустые
+     * @throws IllegalArgumentException если логин или пароль пусты
      */
     private void validateCredentials(String username, String password) {
         if (username == null || username.trim().isEmpty()) {

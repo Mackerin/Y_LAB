@@ -5,6 +5,7 @@ import com.marketplace.application.port.in.UserUseCase;
 import com.marketplace.application.port.in.AuditUseCase;
 import com.marketplace.domain.model.Product;
 
+import java.math.BigDecimal;
 import java.util.function.Function;
 
 import static com.marketplace.constants.ConsoleMessagesConstants.*;
@@ -20,12 +21,12 @@ public class EditProductCommand implements MenuCommand {
     private final Function<String, String> promptFunction;
 
     /**
-     * Конструктор команды.
+     * Конструктор команды редактирования товара с необходимыми зависимостями.
      *
-     * @param productUseCase use case для работы с товарами
-     * @param auditUseCase   use case для аудита
-     * @param userUseCase    use case для получения текущего пользователя
-     * @param promptFunction функция запроса ввода
+     * @param productUseCase use case для выполнения логики обновления товара
+     * @param auditUseCase   use case для логирования операций аудита
+     * @param userUseCase    use case для получения информации о текущем пользователе
+     * @param promptFunction функция для взаимодействия с пользователем
      */
     public EditProductCommand(ProductUseCase productUseCase,
                               AuditUseCase auditUseCase,
@@ -38,10 +39,8 @@ public class EditProductCommand implements MenuCommand {
     }
 
     /**
-     * Выполняет редактирование товара:
-     * запрашивает ID товара, показывает текущие данные,
-     * позволяет обновить поля (название, описание, цена, бренд, количество),
-     * сохраняет изменения и записывает событие в журнал аудита.
+     * Выполняет процесс редактирования товара - запрашивает ID товара и загружает его данные, позволяет ввести новые,
+     * проверяет корректность и обновляет.
      */
     @Override
     public void execute() {
@@ -57,8 +56,8 @@ public class EditProductCommand implements MenuCommand {
 
             String priceInput = promptFunction.apply("Новая цена (текущая: " + product.getPrice() + "): ");
             if (!priceInput.trim().isEmpty()) {
-                double price = Double.parseDouble(priceInput);
-                if (price >= 0) {
+                BigDecimal price = new BigDecimal(priceInput);
+                if (price.compareTo(BigDecimal.ZERO) >= 0) {
                     product.setPrice(price);
                 } else {
                     System.out.println("Цена не может быть отрицательной.");
@@ -79,11 +78,17 @@ public class EditProductCommand implements MenuCommand {
             }
 
             if (productUseCase.updateProduct(product)) {
-                auditUseCase.logProductAction(
-                        userUseCase.getCurrentUsername(),
-                        "РЕДАКТИРОВАНИЕ_ТОВАРА",
-                        "Отредактирован товар: " + product.getName()
-                );
+                Long userId = userUseCase.getCurrentUserId();
+                String username = userUseCase.getCurrentUsername();
+                if (userId != null && username != null) {
+                    auditUseCase.logProductAction(
+                            userId,
+                            username,
+                            "РЕДАКТИРОВАНИЕ_ТОВАРА",
+                            "Отредактирован товар: " + product.getName(),
+                            product.getId()
+                    );
+                }
                 System.out.println(PRODUCT_UPDATED);
             } else {
                 System.out.println(PRODUCT_UPDATE_FAILED);
@@ -96,11 +101,12 @@ public class EditProductCommand implements MenuCommand {
     }
 
     /**
-     * Вспомогательный метод для обновления текстового поля товара.
-     * Запрашивает новое значение у пользователя и применяет его, если ввод не пустой.
+     * Вспомогательный метод для обновления строкового поля товара.
+     * Отображает пользователю текущее значение и предлагает ввести новое.
+     * Если пользователь ввёл пустую строку, поле остаётся без изменений.
      *
-     * @param label        подсказка для пользователя (например "Новое название")
-     * @param setter       метод, устанавливающий новое значение
+     * @param label        описание поля для отображения
+     * @param setter       метод установки значения
      * @param currentValue текущее значение поля
      */
     private void updateField(String label, java.util.function.Consumer<String> setter, String currentValue) {
