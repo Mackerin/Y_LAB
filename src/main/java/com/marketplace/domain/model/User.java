@@ -3,8 +3,7 @@ package com.marketplace.domain.model;
 import lombok.*;
 
 /**
- * Доменная сущность, представляющая пользователя системы.
- * Содержит данные для аутентификации и авторизации.
+ * Доменная сущность, представляющая пользователя системы. Содержит данные для аутентификации и авторизации.
  */
 @Getter
 @Setter
@@ -19,18 +18,32 @@ public class User {
     private boolean isActive = true;
 
     /**
-     * Конструктор пользователя с указанными параметрами.
+     * Конструктор пользователя с указанными данными и активным статусом.
      *
-     * @param id       идентификатор пользователя
-     * @param username имя пользователя для входа
-     * @param password пароль для аутентификации
-     * @param role     роль пользователя (ADMIN или USER)
+     * @param username имя пользователя
+     * @param password пароль
+     * @param role     роль пользователя
      */
-    public User(Long id, String username, String password, String role) {
-        this.id = id;
+    public User(String username, String password, String role) {
         this.username = username;
         this.password = password;
         this.role = role;
         this.isActive = true;
+    }
+
+    /**
+     * Создаёт копию пользователя с новым идентификатором.
+     *
+     * @param newId новый идентификатор
+     * @return копия пользователя с указанным ID
+     */
+    public User withId(Long newId) {
+        User user = new User();
+        user.setId(newId);
+        user.setUsername(this.username);
+        user.setPassword(this.password);
+        user.setRole(this.role);
+        user.setActive(this.isActive);
+        return user;
     }
 }

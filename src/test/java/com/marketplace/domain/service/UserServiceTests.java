@@ -21,6 +21,7 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTests {
+
     @Mock
     private UserRepository userRepository;
     private UserService userService;
@@ -40,27 +41,16 @@ class UserServiceTests {
     void validCredentialsTest() {
         String username = "admin";
         String password = "admin123";
-        User user = new User(1L, username, password, "ADMIN");
+        User user = new User(1L, username, password, "ADMIN", true);
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
 
         boolean result = userService.login(username, password);
 
         assertSoftly(softly -> {
-            softly.assertThat(result)
-                    .as("Результат входа должен быть успешным")
-                    .isTrue();
-
-            softly.assertThat(userService.isLoggedIn())
-                    .as("Пользователь должен считаться авторизованным")
-                    .isTrue();
-
-            softly.assertThat(userService.isAdmin())
-                    .as("Пользователь должен иметь права администратора")
-                    .isTrue();
-
-            softly.assertThat(userService.getActiveUsersCount())
-                    .as("Счётчик активных пользователей должен быть равен 1")
-                    .isEqualTo(1);
+            softly.assertThat(result).isTrue();
+            softly.assertThat(userService.isLoggedIn()).isTrue();
+            softly.assertThat(userService.isAdmin()).isTrue();
+            softly.assertThat(userService.getActiveUsersCount()).isEqualTo(1);
         });
     }
 
@@ -70,52 +60,37 @@ class UserServiceTests {
     @Test
     void invalidPasswordTest() {
         String username = "admin";
-        String correctPassword = "correctPass";
-        User user = new User(1L, username, correctPassword, "ADMIN");
+        String correctPassword = "admin123";
+        User user = new User(1L, username, correctPassword, "ADMIN", true);
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
 
         boolean result = userService.login(username, "wrongPass");
 
         assertSoftly(softly -> {
-            softly.assertThat(result)
-                    .as("Результат входа должен быть неуспешным при неверном пароле")
-                    .isFalse();
-
-            softly.assertThat(userService.isLoggedIn())
-                    .as("Пользователь не должен считаться авторизованным")
-                    .isFalse();
-
-            softly.assertThat(userService.getActiveUsersCount())
-                    .as("Счётчик активных пользователей должен оставаться равным 0")
-                    .isEqualTo(0);
+            softly.assertThat(result).isFalse();
+            softly.assertThat(userService.isLoggedIn()).isFalse();
+            softly.assertThat(userService.getActiveUsersCount()).isEqualTo(0);
         });
     }
 
     /**
-     * Проверяет, что после выхода из системы пользователь считается неавторизованным.
+     * Проверяет, что после выхода из системы пользователь считается неавторизованным,
+     * а счётчик активных пользователей уменьшается.
      */
     @Test
     void logoutTest() {
         String username = "admin";
         String password = "admin123";
-        User user = new User(1L, username, password, "ADMIN");
+        User user = new User(1L, username, password, "ADMIN", true);
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
         userService.login(username, password);
 
         userService.logout();
 
         assertSoftly(softly -> {
-            softly.assertThat(userService.isLoggedIn())
-                    .as("После выхода пользователь не должен быть авторизован")
-                    .isFalse();
-
-            softly.assertThat(userService.getCurrentUsername())
-                    .as("Имя текущего пользователя должно быть null после выхода")
-                    .isNull();
-
-            softly.assertThat(userService.getActiveUsersCount())
-                    .as("Счётчик активных пользователей должен быть сброшен до 0")
-                    .isEqualTo(0);
+            softly.assertThat(userService.isLoggedIn()).isFalse();
+            softly.assertThat(userService.getCurrentUsername()).isNull();
+            softly.assertThat(userService.getActiveUsersCount()).isEqualTo(0);
         });
     }
 
@@ -125,19 +100,14 @@ class UserServiceTests {
     @Test
     void userAccessLevelTest() {
         String username = "user";
-        String password = "user123";
-        User user = new User(2L, username, password, "USER");
+        String password = "userPass";
+        User user = new User(2L, username, password, "USER", true);
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
         userService.login(username, password);
 
         assertSoftly(softly -> {
-            softly.assertThat(userService.isAdmin())
-                    .as("Обычный пользователь не должен иметь прав администратора")
-                    .isFalse();
-
-            softly.assertThat(userService.getActiveUsersCount())
-                    .as("После входа обычного пользователя счётчик активных должен быть 1")
-                    .isEqualTo(1);
+            softly.assertThat(userService.isAdmin()).isFalse();
+            softly.assertThat(userService.getActiveUsersCount()).isEqualTo(1);
         });
     }
 
@@ -194,46 +164,43 @@ class UserServiceTests {
      */
     @Test
     void loginWithInactiveUserTest() {
-        User user = new User(1L, "user", "pass", "USER");
-        user.setActive(false);
-        when(userRepository.findByUsername("user")).thenReturn(Optional.of(user));
+        String username = "user";
+        String password = "userPass";
+        User user = new User(1L, username, password, "USER", false);
+        when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
 
-        boolean result = userService.login("user", "pass");
+        boolean result = userService.login(username, password);
 
         assertSoftly(softly -> {
-            softly.assertThat(result)
-                    .as("Вход неактивного пользователя должен завершиться неуспешно")
-                    .isFalse();
-
-            softly.assertThat(userService.getActiveUsersCount())
-                    .as("Счётчик активных пользователей не должен увеличиться")
-                    .isEqualTo(0);
+            softly.assertThat(result).isFalse();
+            softly.assertThat(userService.getActiveUsersCount()).isEqualTo(0);
         });
     }
 
     /**
-     * Проверяет, что метод getTotalUsers возвращает корректное количество пользователей.
+     * Проверяет, что метод getTotalUsers делегирует вызов репозиторию и возвращает корректное количество.
      */
     @Test
     void getTotalUsersTest() {
+        when(userRepository.count()).thenReturn(5L);
         int totalUsers = userService.getTotalUsers();
-        assertThat(totalUsers).isEqualTo(2);
+        assertThat(totalUsers).isEqualTo(5);
     }
 
     /**
-     * Проверяет, что счётчик активных пользователей корректно обновляется.
+     * Проверяет, что счётчик активных пользователей корректно обновляется при нескольких входах и выходах.
      */
     @Test
     void multipleLoginsAndLogoutsTest() {
-        User admin = new User(1L, "admin", "pass", "ADMIN");
-        User user = new User(2L, "user", "pass", "USER");
+        User admin = new User(1L, "admin", "adminPass", "ADMIN", true);
+        User user = new User(2L, "user", "userPass", "USER", true);
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
         when(userRepository.findByUsername("user")).thenReturn(Optional.of(user));
 
-        userService.login("admin", "pass");
+        userService.login("admin", "adminPass");
         assertThat(userService.getActiveUsersCount()).isEqualTo(1);
 
-        userService.login("user", "pass");
+        userService.login("user", "userPass");
         assertThat(userService.getActiveUsersCount()).isEqualTo(2);
 
         userService.logout();

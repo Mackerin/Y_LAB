@@ -4,6 +4,7 @@ import com.marketplace.application.port.in.ProductUseCase;
 import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -104,16 +105,21 @@ public class FilterProductsCommand implements MenuCommand {
      */
     private void filterByPriceRange() {
         try {
-            double min = Double.parseDouble(promptFunction.apply(PROMPT_MIN_PRICE));
-            double max = Double.parseDouble(promptFunction.apply(PROMPT_MAX_PRICE));
+            String minStr = promptFunction.apply(PROMPT_MIN_PRICE).trim();
+            String maxStr = promptFunction.apply(PROMPT_MAX_PRICE).trim();
 
-            if (min < 0 || max < 0 || min > max) {
+            BigDecimal min = new BigDecimal(minStr);
+            BigDecimal max = new BigDecimal(maxStr);
+
+            if (min.compareTo(BigDecimal.ZERO) < 0 ||
+                    max.compareTo(BigDecimal.ZERO) < 0 ||
+                    min.compareTo(max) > 0) {
                 System.out.println(INVALID_PRICE_RANGE);
                 return;
             }
 
             List<Product> products = productUseCase.findByPriceRange(min, max);
-            displayFilterResults.accept(products, String.format("Цена: %.2f - %.2f", min, max));
+            displayFilterResults.accept(products, String.format("Цена: %s - %s", min, max));
         } catch (NumberFormatException e) {
             System.out.println("Неверный ввод цены.");
         }

@@ -9,53 +9,71 @@ import java.util.List;
 import static com.marketplace.constants.ValidationMessagesConstants.*;
 
 /**
- * Доменный сервис для бизнес-логики ведения аудита.
- * Реализует интерфейс AuditUseCase и управляет журналом аудита.
+ * Сервис аудита для ведения журнала действий пользователей. Обеспечивает запись событий входа, выхода и операций
+ * с товарами в журнал аудита, с обязательной валидацией входных данных.
  */
 public class AuditService implements AuditUseCase {
     private final AuditRepository auditRepository;
 
     /**
-     * Конструктор с зависимостью от репозитория аудита.
+     * Конструктор сервиса аудита с заданным репозиторием.
      *
-     * @param auditRepository реализация репозитория аудита
+     * @param auditRepository репозиторий для сохранения и получения записей аудита
      */
     public AuditService(AuditRepository auditRepository) {
         this.auditRepository = auditRepository;
     }
 
     /**
-     * {@inheritDoc}
+     * Регистрирует событие входа пользователя в систему.
+     *
+     * @param userId   идентификатор пользователя
+     * @param username имя пользователя
+     * @throws IllegalArgumentException если userId равен null или username пуст
      */
     @Override
-    public void logLogin(String username) {
+    public void logLogin(Long userId, String username) {
+        validateUserId(userId);
         validateUsername(username);
-        auditRepository.save(new AuditLog(username, "LOGIN", "Пользователь выполнил вход"));
+        auditRepository.save(new AuditLog(userId, username, "LOGIN", "User", userId));
     }
 
     /**
-     * {@inheritDoc}
+     * Регистрирует событие выхода пользователя из системы.
+     *
+     * @param userId   идентификатор пользователя
+     * @param username имя пользователя
+     * @throws IllegalArgumentException если userId равен null или username пуст
      */
     @Override
-    public void logLogout(String username) {
+    public void logLogout(Long userId, String username) {
+        validateUserId(userId);
         validateUsername(username);
-        auditRepository.save(new AuditLog(username, "LOGOUT", "Пользователь выполнил выход"));
+        auditRepository.save(new AuditLog(userId, username, "LOGOUT", "User", userId));
     }
 
     /**
-     * {@inheritDoc}
+     * Регистрирует действие пользователя, связанное с товаром.
+     *
+     * @param userId         идентификатор пользователя
+     * @param username       имя пользователя
+     * @param action         тип действия (например, "ДОБАВЛЕНИЕ_ТОВАРА")
+     * @param productDetails дополнительные детали
+     * @param productId      идентификатор товара
+     * @throws IllegalArgumentException если любой из параметров недопустим
      */
     @Override
-    public void logProductAction(String username, String action, String productDetails) {
+    public void logProductAction(Long userId, String username, String action, String productDetails, Long productId) {
+        validateUserId(userId);
         validateUsername(username);
         validateAction(action);
-        validateProductDetails(productDetails);
-
-        auditRepository.save(new AuditLog(username, action, productDetails));
+        auditRepository.save(new AuditLog(userId, username, action, "Product", productId));
     }
 
     /**
-     * {@inheritDoc}
+     * Получает все записи журнала аудита.
+     *
+     * @return список всех записей аудита
      */
     @Override
     public List<AuditLog> getAuditLogs() {
@@ -63,19 +81,35 @@ public class AuditService implements AuditUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Получает записи журнала аудита для указанного пользователя.
+     *
+     * @param userId идентификатор пользователя
+     * @return список записей аудита пользователя
+     * @throws IllegalArgumentException если userId равен null
      */
     @Override
-    public List<AuditLog> getUserAuditLogs(String username) {
-        validateUsername(username);
-        return auditRepository.findByUsername(username);
+    public List<AuditLog> getUserAuditLogs(Long userId) {
+        validateUserId(userId);
+        return auditRepository.findByUserId(userId);
     }
 
     /**
-     * Проверяет корректность имени пользователя.
+     * Проверяет, что идентификатор пользователя не равен null.
      *
-     * @param username имя пользователя для проверки
-     * @throws IllegalArgumentException если имя пользователя пустое или null
+     * @param userId идентификатор для проверки
+     * @throws IllegalArgumentException если userId равен null
+     */
+    private void validateUserId(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException(AUDIT_USER_ID_NULL);
+        }
+    }
+
+    /**
+     * Проверяет, что имя пользователя не пустое и не null.
+     *
+     * @param username имя для проверки
+     * @throws IllegalArgumentException если username пуст или null
      */
     private void validateUsername(String username) {
         if (username == null || username.trim().isEmpty()) {
@@ -84,26 +118,14 @@ public class AuditService implements AuditUseCase {
     }
 
     /**
-     * Проверяет корректность действия.
+     * Проверяет, что действие не пустое и не null.
      *
      * @param action действие для проверки
-     * @throws IllegalArgumentException если действие пустое или null
+     * @throws IllegalArgumentException если action пуст или null
      */
     private void validateAction(String action) {
         if (action == null || action.trim().isEmpty()) {
             throw new IllegalArgumentException(ACTION_EMPTY);
-        }
-    }
-
-    /**
-     * Проверяет корректность деталей товара.
-     *
-     * @param productDetails детали товара для проверки
-     * @throws IllegalArgumentException если детали пустые или null
-     */
-    private void validateProductDetails(String productDetails) {
-        if (productDetails == null || productDetails.trim().isEmpty()) {
-            throw new IllegalArgumentException(PRODUCT_DETAILS_EMPTY);
         }
     }
 }

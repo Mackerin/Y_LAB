@@ -14,10 +14,10 @@ public class LogoutCommand implements MenuCommand {
     private final AuditUseCase auditUseCase;
 
     /**
-     * Конструктор команды.
+     * Конструктор команды выхода из системы с необходимыми зависимостями.
      *
      * @param userUseCase  use case для управления сессией пользователя
-     * @param auditUseCase use case для записи события выхода
+     * @param auditUseCase use case для логирования событий аудита
      */
     public LogoutCommand(UserUseCase userUseCase, AuditUseCase auditUseCase) {
         this.userUseCase = userUseCase;
@@ -25,15 +25,19 @@ public class LogoutCommand implements MenuCommand {
     }
 
     /**
-     * Выполняет выход пользователя:
-     * завершает текущую сессию, записывает событие в журнал аудита
-     * и выводит сообщение об успешном выходе.
+     * Выполняет процесс выхода пользователя из системы.
      */
     @Override
     public void execute() {
+        Long userId = userUseCase.getCurrentUserId();
         String username = userUseCase.getCurrentUsername();
+
         userUseCase.logout();
-        auditUseCase.logLogout(username);
+
+        if (userId != null && username != null) {
+            auditUseCase.logLogout(userId, username);
+        }
+
         System.out.println(LOGOUT_SUCCESS);
     }
 }

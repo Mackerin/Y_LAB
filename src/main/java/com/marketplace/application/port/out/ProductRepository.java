@@ -3,6 +3,7 @@ package com.marketplace.application.port.out;
 import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,7 +14,7 @@ import java.util.Optional;
 public interface ProductRepository {
 
     /**
-     * Сохраняет товар во внешнее хранилище.
+     * Сохраняет товар в хранилище.
      *
      * @param product товар для сохранения
      * @return сохранённый товар
@@ -74,5 +75,20 @@ public interface ProductRepository {
      * @param maxPrice максимальная цена
      * @return список товаров в ценовом диапазоне
      */
-    List<Product> findByPriceRange(Double minPrice, Double maxPrice);
+    List<Product> findByPriceRange(BigDecimal minPrice, BigDecimal maxPrice);
+
+    /**
+     * Выполняет поиск товаров по ключевому слову в названии, описании и бренде (регистронезависимо).
+     *
+     * @param keyword ключевое слово для поиска
+     * @return список товаров, соответствующих запросу
+     */
+    List<Product> searchByKeyword(String keyword);
+
+    /**
+     * Возвращает общее количество продуктов в каталоге.
+     *
+     * @return количество продуктов
+     */
+    long count();
 }

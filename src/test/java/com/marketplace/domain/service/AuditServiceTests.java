@@ -39,8 +39,8 @@ class AuditServiceTests {
      * Проверяет, что запись о входе в систему сохраняется в репозиторий.
      */
     @Test
-    void loginWithValidUsernameLogTest() {
-        auditService.logLogin("admin");
+    void loginWithValidUserIdAndUsernameLogTest() {
+        auditService.logLogin(1L, "admin");
         verify(auditRepository, times(1)).save(any(AuditLog.class));
     }
 
@@ -48,8 +48,8 @@ class AuditServiceTests {
      * Проверяет, что запись о выходе из системы сохраняется в репозиторий.
      */
     @Test
-    void logoutWithValidUsernameLogTest() {
-        auditService.logLogout("admin");
+    void logoutWithValidUserIdAndUsernameLogTest() {
+        auditService.logLogout(1L, "admin");
         verify(auditRepository, times(1)).save(any(AuditLog.class));
     }
 
@@ -58,8 +58,28 @@ class AuditServiceTests {
      */
     @Test
     void productActionWithValidDataLogTest() {
-        auditService.logProductAction("admin", "CREATE", "Товар создан");
+        auditService.logProductAction(1L, "admin", "CREATE", "Товар создан",
+                100L);
         verify(auditRepository, times(1)).save(any(AuditLog.class));
+    }
+
+    /**
+     * Проверяет, что попытка записи аудита с null userId вызывает исключение.
+     */
+    @Test
+    void logActionWithNullUserIdTest() {
+        assertThatThrownBy(() -> auditService.logLogin(null, "admin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Идентификатор пользователя не может быть null");
+
+        assertThatThrownBy(() -> auditService.logLogout(null, "admin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Идентификатор пользователя не может быть null");
+
+        assertThatThrownBy(() -> auditService.logProductAction(null, "admin", "CREATE",
+                "Детали", 1L))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Идентификатор пользователя не может быть null");
     }
 
     /**
@@ -67,11 +87,11 @@ class AuditServiceTests {
      */
     @Test
     void logActionWithEmptyOrNullUsernameTest() {
-        assertThatThrownBy(() -> auditService.logLogin(""))
+        assertThatThrownBy(() -> auditService.logLogin(1L, ""))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Имя пользователя не может быть null или пустым");
 
-        assertThatThrownBy(() -> auditService.logLogin(null))
+        assertThatThrownBy(() -> auditService.logLogin(1L, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Имя пользователя не может быть null или пустым");
     }
@@ -81,27 +101,15 @@ class AuditServiceTests {
      */
     @Test
     void logProductActionWithEmptyOrNullActionTest() {
-        assertThatThrownBy(() -> auditService.logProductAction("admin", "", "Детали"))
+        assertThatThrownBy(() -> auditService.logProductAction(1L, "admin", "",
+                "Детали", 1L))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Действие не может быть null или пустым");
 
-        assertThatThrownBy(() -> auditService.logProductAction("admin", null, "Детали"))
+        assertThatThrownBy(() -> auditService.logProductAction(1L, "admin", null,
+                "Детали", 1L))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Действие не может быть null или пустым");
-    }
-
-    /**
-     * Проверяет, что попытка записи аудита с пустыми или null деталями товара вызывает исключение.
-     */
-    @Test
-    void logProductActionWithEmptyOrNullDetailsTest() {
-        assertThatThrownBy(() -> auditService.logProductAction("admin", "CREATE", ""))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Детали товара не могут быть null или пустыми");
-
-        assertThatThrownBy(() -> auditService.logProductAction("admin", "CREATE", null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Детали товара не могут быть null или пустыми");
     }
 
     /**
@@ -109,7 +117,9 @@ class AuditServiceTests {
      */
     @Test
     void getAllAuditLogsTest() {
-        List<AuditLog> expected = List.of(new AuditLog("user", "ACTION", "Детали"));
+        List<AuditLog> expected = List.of(
+                new AuditLog(1L, "testuser", "ACTION", "User", 1L)
+        );
         when(auditRepository.findAll()).thenReturn(expected);
 
         List<AuditLog> result = auditService.getAuditLogs();
@@ -122,28 +132,26 @@ class AuditServiceTests {
      * Проверяет, что получение записей аудита по пользователю вызывает репозиторий.
      */
     @Test
-    void getUserAuditLogsWithValidUsernameTest() {
-        String username = "admin";
-        List<AuditLog> expected = List.of(new AuditLog(username, "LOGIN", "Вход"));
-        when(auditRepository.findByUsername(username)).thenReturn(expected);
+    void getUserAuditLogsWithValidUserIdTest() {
+        Long userId = 1L;
+        List<AuditLog> expected = List.of(
+                new AuditLog(userId, "admin", "LOGIN", "User", userId)
+        );
+        when(auditRepository.findByUserId(userId)).thenReturn(expected);
 
-        List<AuditLog> result = auditService.getUserAuditLogs(username);
+        List<AuditLog> result = auditService.getUserAuditLogs(userId);
 
         assertThat(result).isEqualTo(expected);
-        verify(auditRepository, times(1)).findByUsername(username);
+        verify(auditRepository, times(1)).findByUserId(userId);
     }
 
     /**
-     * Проверяет, что получение записей аудита с пустым или null именем пользователя вызывает исключение.
+     * Проверяет, что получение записей аудита с null userId вызывает исключение.
      */
     @Test
-    void getUserAuditLogsWithEmptyOrNullUsernameTest() {
-        assertThatThrownBy(() -> auditService.getUserAuditLogs(""))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Имя пользователя не может быть null или пустым");
-
+    void getUserAuditLogsWithNullUserIdTest() {
         assertThatThrownBy(() -> auditService.getUserAuditLogs(null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Имя пользователя не может быть null или пустым");
+                .hasMessage("Идентификатор пользователя не может быть null");
     }
 }

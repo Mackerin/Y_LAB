@@ -5,11 +5,11 @@ import com.marketplace.application.port.out.ProductRepository;
 import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 import static com.marketplace.constants.CacheConstants.*;
 import static com.marketplace.constants.MetricsConstants.*;
@@ -204,7 +204,7 @@ public class ProductService implements ProductUseCase {
         validateSearchKeyword(keyword);
 
         String key = "search:" + keyword.toLowerCase().trim();
-        List<Product> result = getCachedOrCompute(key, () -> findAllProductsByKeyword(keyword));
+        List<Product> result = getCachedOrCompute(key, () -> productRepository.searchByKeyword(keyword));
         recordRequest(SEARCH_REQ, System.currentTimeMillis() - startTime);
         return result;
     }
@@ -271,7 +271,7 @@ public class ProductService implements ProductUseCase {
      * {@inheritDoc}
      */
     @Override
-    public List<Product> findByPriceRange(Double minPrice, Double maxPrice) {
+    public List<Product> findByPriceRange(BigDecimal minPrice, BigDecimal maxPrice) {
         long startTime = System.currentTimeMillis();
         validatePriceRange(minPrice, maxPrice);
 
@@ -315,7 +315,7 @@ public class ProductService implements ProductUseCase {
      */
     @Override
     public int getTotalProducts() {
-        return productRepository.findAll().size();
+        return Math.toIntExact(productRepository.count());
     }
 
     /**
@@ -384,9 +384,12 @@ public class ProductService implements ProductUseCase {
     private void validateProduct(Product p) {
         if (p == null) throw new IllegalArgumentException(PRODUCT_NULL);
         if (isEmpty(p.getName())) throw new IllegalArgumentException(PRODUCT_NAME_EMPTY);
-        if (p.getPrice() == null || p.getPrice() < 0) throw new IllegalArgumentException(PRICE_NEGATIVE);
-        if (p.getStockQuantity() == null || p.getStockQuantity() < 0)
+        if (p.getPrice() == null || p.getPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(PRICE_NEGATIVE);
+        }
+        if (p.getStockQuantity() == null || p.getStockQuantity() < 0) {
             throw new IllegalArgumentException(STOCK_NEGATIVE);
+        }
         if (p.getCategory() == null) throw new IllegalArgumentException(CATEGORY_NULL);
     }
 
@@ -437,10 +440,16 @@ public class ProductService implements ProductUseCase {
      * @param max максимальная цена
      * @throws IllegalArgumentException при нарушении ограничений
      */
-    private void validatePriceRange(Double min, Double max) {
-        if (min == null || max == null) throw new IllegalArgumentException(PRICE_RANGE_NULL);
-        if (min < 0 || max < 0) throw new IllegalArgumentException(PRICES_MUST_BE_NON_NEGATIVE);
-        if (min > max) throw new IllegalArgumentException(MIN_PRICE_EXCEEDS_MAX);
+    private void validatePriceRange(BigDecimal min, BigDecimal max) {
+        if (min == null || max == null) {
+            throw new IllegalArgumentException(PRICE_RANGE_NULL);
+        }
+        if (min.compareTo(BigDecimal.ZERO) < 0 || max.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(PRICES_MUST_BE_NON_NEGATIVE);
+        }
+        if (min.compareTo(max) > 0) {
+            throw new IllegalArgumentException(MIN_PRICE_EXCEEDS_MAX);
+        }
     }
 
     /**
@@ -451,22 +460,6 @@ public class ProductService implements ProductUseCase {
      */
     private boolean isEmpty(String s) {
         return s == null || s.trim().isEmpty();
-    }
-
-    /**
-     * Выполняет полнотекстовый поиск товаров по ключевому слову в названии,
-     * описании и бренде.
-     *
-     * @param keyword ключевое слово для поиска
-     * @return список товаров, соответствующих запросу (без учёта регистра)
-     */
-    private List<Product> findAllProductsByKeyword(String keyword) {
-        String lower = keyword.toLowerCase().trim();
-        return productRepository.findAll().stream()
-                .filter(p -> p.getName().toLowerCase().contains(lower) ||
-                        p.getDescription().toLowerCase().contains(lower) ||
-                        p.getBrand().toLowerCase().contains(lower))
-                .collect(Collectors.toList());
     }
 
     /**

@@ -2,6 +2,7 @@ package com.marketplace.domain.model;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -15,7 +16,7 @@ public class Product {
     private Long id;
     private String name;
     private String description;
-    private Double price;
+    private BigDecimal price;
     private String brand;
     private Category category;
     private Integer stockQuantity;
@@ -33,7 +34,7 @@ public class Product {
      * @param category      категория товара
      * @param stockQuantity доступное количество на складе
      */
-    public Product(Long id, String name, String description, Double price,
+    public Product(Long id, String name, String description, BigDecimal price,
                    String brand, Category category, Integer stockQuantity) {
         this.id = id;
         this.name = name;
@@ -44,6 +45,26 @@ public class Product {
         this.stockQuantity = stockQuantity;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * Создает копию товара с новым идентификатором. Используется в JDBC репозиториях при сохранении новых сущностей.
+     *
+     * @param newId новый идентификатор
+     * @return копия товара с указанным ID
+     */
+    public Product withId(Long newId) {
+        Product product = new Product();
+        product.setId(newId);
+        product.setName(this.name);
+        product.setDescription(this.description);
+        product.setPrice(this.price);
+        product.setBrand(this.brand);
+        product.setCategory(this.category);
+        product.setStockQuantity(this.stockQuantity);
+        product.setCreatedAt(this.createdAt);
+        product.setUpdatedAt(this.updatedAt);
+        return product;
     }
 
     /**

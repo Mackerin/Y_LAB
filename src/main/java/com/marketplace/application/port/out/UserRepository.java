@@ -2,6 +2,7 @@ package com.marketplace.application.port.out;
 
 import com.marketplace.domain.model.User;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -11,7 +12,7 @@ import java.util.Optional;
 public interface UserRepository {
 
     /**
-     * Сохраняет пользователя во внешнее хранилище.
+     * Сохраняет пользователя в хранилище.
      *
      * @param user пользователь для сохранения
      * @return сохранённый пользователь
@@ -33,4 +34,18 @@ public interface UserRepository {
      * @return Optional с пользователем, если найден
      */
     Optional<User> findById(Long id);
+
+    /**
+     * Возвращает список всех пользователей.
+     *
+     * @return список всех пользователей
+     */
+    List<User> findAll();
+
+    /**
+     * Возвращает общее количество пользователей в системе.
+     *
+     * @return количество пользователей
+     */
+    long count();
 }

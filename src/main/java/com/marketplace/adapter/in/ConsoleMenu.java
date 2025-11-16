@@ -15,7 +15,6 @@ import static com.marketplace.constants.ConsoleMessagesConstants.*;
 
 /**
  * Консольный адаптер для взаимодействия с пользователем.
- * Обрабатывает ввод/вывод через консольный интерфейс, используя паттерн Command для обработки пунктов меню.
  */
 public class ConsoleMenu {
 
@@ -23,25 +22,25 @@ public class ConsoleMenu {
     private final ProductUseCase productUseCase;
     private final UserUseCase userUseCase;
     private final AuditUseCase auditUseCase;
-    private boolean running;
+    private volatile boolean running = true;
 
     private final Map<Integer, MenuCommand> adminCommands;
     private final Map<Integer, MenuCommand> userCommands;
 
     /**
-     * Создаёт консольный адаптер с необходимыми use case-интерфейсами и инициализирует
-     * наборы команд для разных ролей пользователей.
+     * Конструктор консольного меню.
+     * Создаёт две мапы с командами - полный набор для администратора и ограниченный для пользователя.
      *
-     * @param productUseCase use case для работы с товарами
-     * @param userUseCase    use case для управления пользователями и сессиями
-     * @param auditUseCase   use case для ведения журнала аудита
+     * @param productUseCase use case для управления товарами
+     * @param userUseCase    use case для управления сессией и ролями пользователей
+     * @param auditUseCase   use case для логирования действий пользователей
      */
     public ConsoleMenu(ProductUseCase productUseCase, UserUseCase userUseCase, AuditUseCase auditUseCase) {
         this.scanner = new Scanner(System.in);
         this.productUseCase = productUseCase;
         this.userUseCase = userUseCase;
         this.auditUseCase = auditUseCase;
-        this.running = true;
+
         this.adminCommands = Map.ofEntries(
                 Map.entry(1, new ViewAllProductsCommand(productUseCase, this::displayProductList)),
                 Map.entry(2, new SearchProductsCommand(productUseCase, this::displayProductList,
@@ -59,6 +58,7 @@ public class ConsoleMenu {
                 Map.entry(9, new LogoutCommand(userUseCase, auditUseCase)),
                 Map.entry(0, new ExitCommand(this::setRunningFalse))
         );
+
         this.userCommands = Map.of(
                 1, adminCommands.get(1),
                 2, adminCommands.get(2),
@@ -69,7 +69,7 @@ public class ConsoleMenu {
     }
 
     /**
-     * Запускает основной цикл консольного меню.
+     * Запускает основной цикл приложения, который продолжается до тех пор, пока не будет вызвана команда выхода.
      */
     public void start() {
         displayWelcomeMessage();
@@ -80,7 +80,7 @@ public class ConsoleMenu {
                 displayMainMenu();
             }
         }
-        cleanupResources();
+        scanner.close();
     }
 
     /**
@@ -92,34 +92,17 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает меню входа в систему и обрабатывает попытку авторизации.
+     * Отображает меню входа и обрабатывает ввод логина и пароля через команду {@link LoginCommand}.
      */
     private void displayLoginMenu() {
         System.out.println(LOGIN_MENU_HEADER);
-        String username = promptForInput(PROMPT_USERNAME);
-        String password = promptForInput(PROMPT_PASSWORD);
-
-        boolean loginSuccess = userUseCase.login(username, password);
-        handleLoginResult(loginSuccess, username);
+        LoginCommand loginCommand = new LoginCommand(userUseCase, auditUseCase, this::promptForInput);
+        loginCommand.execute();
     }
 
     /**
-     * Обрабатывает результат попытки входа, и записывает событие в журнал аудита.
-     *
-     * @param success  результат авторизации (true — успешна, false — неуспешна)
-     * @param username имя пользователя
-     */
-    private void handleLoginResult(boolean success, String username) {
-        if (success) {
-            auditUseCase.logLogin(username);
-            System.out.println(LOGIN_SUCCESS + username);
-        } else {
-            System.out.println(LOGIN_FAILURE);
-        }
-    }
-
-    /**
-     * Отображает главное меню в зависимости от роли пользователя.
+     * Отображает главное меню после успешного входа. Показывает информацию о текущем пользователе и
+     * вызывает соответствующее подменю в зависимости от роли.
      */
     private void displayMainMenu() {
         System.out.println(MAIN_MENU_HEADER);
@@ -135,7 +118,7 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает меню опций для администратора.
+     * Отображает меню, доступное администратору.
      */
     private void displayAdminMenu() {
         for (String item : ADMIN_MENU) {
@@ -144,7 +127,7 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает меню опций для обычного пользователя.
+     * Отображает меню, доступное обычному пользователю.
      */
     private void displayUserMenu() {
         for (String item : USER_MENU) {
@@ -165,9 +148,9 @@ public class ConsoleMenu {
     }
 
     /**
-     * Выполняет выбранную команду в зависимости от роли пользователя.
+     * Адресует выбранную команду нужному обработчику в зависимости от роли пользователя.
      *
-     * @param choice номер пункта меню
+     * @param choice номер выбранного пункта меню
      */
     private void processMainMenuChoice(int choice) {
         MenuCommand command = userUseCase.isAdmin()
@@ -182,18 +165,18 @@ public class ConsoleMenu {
     }
 
     /**
-     * Устанавливает флаг завершения работы в false.
-     * Используется командой ExitCommand.
+     * Устанавливает флаг работы приложения в false. Используется командой {@link ExitCommand} для
+     * остановки цикла меню.
      */
     private void setRunningFalse() {
         this.running = false;
     }
 
     /**
-     * Запрашивает ввод от пользователя.
+     * Запрашивает у пользователя ввод с консоли.
      *
-     * @param prompt текст подсказки
-     * @return введённая строка без пробелов по краям
+     * @param prompt вводный текст
+     * @return введённая пользователем строка
      */
     private String promptForInput(String prompt) {
         System.out.print(prompt);
@@ -201,7 +184,7 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает список товаров или сообщение об отсутствии результатов.
+     * Отображает список товаров.
      *
      * @param products список товаров для отображения
      */
@@ -214,10 +197,10 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает результаты фильтрации с указанием критерия.
+     * Отображает результаты фильтрации товаров с заголовком.
      *
-     * @param results    отфильтрованные товары
-     * @param filterInfo описание критерия фильтрации
+     * @param results    список отфильтрованных товаров
+     * @param filterInfo описание применённого фильтра
      */
     private void displayFilterResults(List<Product> results, String filterInfo) {
         System.out.println("\n--- Результаты фильтрации (" + filterInfo + ") ---");
@@ -225,9 +208,9 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает записи журнала аудита или сообщение об их отсутствии.
+     * Отображает журнал аудита.
      *
-     * @param logs список записей аудита
+     * @param logs список записей журнала аудита
      */
     private void displayAuditLogs(List<AuditLog> logs) {
         if (logs.isEmpty()) {
@@ -238,16 +221,9 @@ public class ConsoleMenu {
     }
 
     /**
-     * Отображает сообщение о недопустимом выборе в меню.
+     * Отображает сообщение об ошибке при некорректном выборе пункта меню.
      */
     private void displayInvalidChoice() {
         System.out.println(INVALID_CHOICE);
-    }
-
-    /**
-     * Освобождает ресурсы при завершении работы.
-     */
-    private void cleanupResources() {
-        scanner.close();
     }
 }
