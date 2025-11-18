@@ -7,6 +7,7 @@ import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.function.Function;
 
 import static com.marketplace.constants.ConsoleMessagesConstants.*;
@@ -53,40 +54,70 @@ public class AddProductCommand implements MenuCommand {
             BigDecimal price = new BigDecimal(promptFunction.apply(PROMPT_PRICE));
             String brand = promptFunction.apply(PROMPT_PRODUCT_BRAND);
 
-            System.out.println("Доступные категории:");
-            productUseCase.getAvailableCategories()
-                    .forEach(cat -> System.out.println(cat.getId() + ". " + cat.getName()));
+            List<Category> categories = productUseCase.getAvailableCategories();
+            displayCategories(categories);
             Long categoryId = Long.parseLong(promptFunction.apply(PROMPT_CATEGORY_ID_NEW));
             Integer stock = Integer.parseInt(promptFunction.apply(PROMPT_STOCK));
 
-            Category category = productUseCase.getAvailableCategories().stream()
-                    .filter(c -> c.getId().equals(categoryId))
-                    .findFirst()
-                    .orElse(null);
-
+            Category category = findCategoryById(categories, categoryId);
             if (category == null) {
                 System.out.println(INVALID_CATEGORY_ID);
                 return;
             }
 
             Product product = new Product(null, name, description, price, brand, category, stock);
-            Product saved = productUseCase.addProduct(product);
-
-            Long userId = userUseCase.getCurrentUserId();
-            String username = userUseCase.getCurrentUsername();
-
-            if (userId != null && username != null) {
-                auditUseCase.logProductAction(userId, username, "ДОБАВЛЕНИЕ_ТОВАРА",
-                        "Добавлен товар: " + saved.getName(),
-                        saved.getId());
-            }
-
-            System.out.println(PRODUCT_ADDED + saved);
+            saveProductAndLogAudit(product);
 
         } catch (NumberFormatException e) {
             System.out.println(INVALID_NUMERIC_INPUT);
         } catch (IllegalArgumentException e) {
             System.out.println(ERROR_PREFIX + e.getMessage());
         }
+    }
+
+    /**
+     * Отображает список доступных категорий в консоль.
+     */
+    private void displayCategories(List<Category> categories) {
+        System.out.println("Доступные категории:");
+        categories.forEach(cat -> System.out.println(cat.getId() + ". " + cat.getName()));
+    }
+
+    /**
+     * Находит категорию по её идентификатору в списке доступных.
+     *
+     * @param categories список доступных категорий
+     * @param categoryId идентификатор искомой категории
+     * @return категория или null, если не найдена
+     */
+    private Category findCategoryById(List<Category> categories, Long categoryId) {
+        return categories.stream()
+                .filter(c -> c.getId().equals(categoryId))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Сохраняет товар, и записывает событие в аудит от имени текущего пользователя.
+     *
+     * @param product товар для сохранения
+     */
+    private void saveProductAndLogAudit(Product product) {
+        Product saved = productUseCase.addProduct(product);
+
+        Long userId = userUseCase.getCurrentUserId();
+        String username = userUseCase.getCurrentUsername();
+
+        if (userId != null && username != null) {
+            auditUseCase.logProductAction(
+                    userId,
+                    username,
+                    "ДОБАВЛЕНИЕ_ТОВАРА",
+                    "Добавлен товар: " + saved.getName(),
+                    saved.getId()
+            );
+        }
+
+        System.out.println(PRODUCT_ADDED + saved);
     }
 }

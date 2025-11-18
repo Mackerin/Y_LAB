@@ -39,8 +39,8 @@ public class EditProductCommand implements MenuCommand {
     }
 
     /**
-     * Выполняет процесс редактирования товара - запрашивает ID товара и загружает его данные, позволяет ввести новые,
-     * проверяет корректность и обновляет.
+     * Выполняет процесс редактирования товара - запрашивает ID, загружает товар, позволяет обновить поля,
+     * валидирует ввод и сохраняет изменения.
      */
     @Override
     public void execute() {
@@ -53,46 +53,11 @@ public class EditProductCommand implements MenuCommand {
 
             updateField("Новое название", product::setName, product.getName());
             updateField("Новое описание", product::setDescription, product.getDescription());
-
-            String priceInput = promptFunction.apply("Новая цена (текущая: " + product.getPrice() + "): ");
-            if (!priceInput.trim().isEmpty()) {
-                BigDecimal price = new BigDecimal(priceInput);
-                if (price.compareTo(BigDecimal.ZERO) >= 0) {
-                    product.setPrice(price);
-                } else {
-                    System.out.println("Цена не может быть отрицательной.");
-                }
-            }
-
+            updatePriceField(product);
             updateField("Новый бренд", product::setBrand, product.getBrand());
+            updateStockField(product);
 
-            String stockInput = promptFunction.apply("Новое количество на складе (текущее: " +
-                    product.getStockQuantity() + "): ");
-            if (!stockInput.trim().isEmpty()) {
-                int stock = Integer.parseInt(stockInput);
-                if (stock >= 0) {
-                    product.setStockQuantity(stock);
-                } else {
-                    System.out.println("Количество не может быть отрицательным.");
-                }
-            }
-
-            if (productUseCase.updateProduct(product)) {
-                Long userId = userUseCase.getCurrentUserId();
-                String username = userUseCase.getCurrentUsername();
-                if (userId != null && username != null) {
-                    auditUseCase.logProductAction(
-                            userId,
-                            username,
-                            "РЕДАКТИРОВАНИЕ_ТОВАРА",
-                            "Отредактирован товар: " + product.getName(),
-                            product.getId()
-                    );
-                }
-                System.out.println(PRODUCT_UPDATED);
-            } else {
-                System.out.println(PRODUCT_UPDATE_FAILED);
-            }
+            saveAndAudit(product);
         } catch (NumberFormatException e) {
             System.out.println(INVALID_NUMERIC_INPUT);
         } catch (IllegalArgumentException e) {
@@ -101,9 +66,8 @@ public class EditProductCommand implements MenuCommand {
     }
 
     /**
-     * Вспомогательный метод для обновления строкового поля товара.
-     * Отображает пользователю текущее значение и предлагает ввести новое.
-     * Если пользователь ввёл пустую строку, поле остаётся без изменений.
+     * Вспомогательный метод для обновления строкового поля товара. Отображает пользователю текущее значение и
+     * предлагает ввести новое. Если пользователь ввёл пустую строку, поле остаётся без изменений.
      *
      * @param label        описание поля для отображения
      * @param setter       метод установки значения
@@ -113,6 +77,75 @@ public class EditProductCommand implements MenuCommand {
         String input = promptFunction.apply(label + " (текущее: " + currentValue + "): ");
         if (!input.trim().isEmpty()) {
             setter.accept(input);
+        }
+    }
+
+    /**
+     * Обновляет цену товара на основе пользовательского ввода. Проверяет, что введённая цена неотрицательна.
+     * Пустой ввод оставляет текущую цену без изменений.
+     *
+     * @param product редактируемый товар
+     */
+    private void updatePriceField(Product product) {
+        String priceInput = promptFunction.apply("Новая цена (текущая: " + product.getPrice() + "): ");
+        if (!priceInput.trim().isEmpty()) {
+            try {
+                BigDecimal price = new BigDecimal(priceInput.trim());
+                if (price.compareTo(BigDecimal.ZERO) >= 0) {
+                    product.setPrice(price);
+                } else {
+                    System.out.println("Цена не может быть отрицательной.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Некорректный формат цены.");
+            }
+        }
+    }
+
+    /**
+     * Обновляет количество товара на складе на основе пользовательского ввода. Проверяет, что количество неотрицательно.
+     * Пустой ввод оставляет текущее количество без изменений.
+     *
+     * @param product редактируемый товар
+     */
+    private void updateStockField(Product product) {
+        String stockInput = promptFunction.apply("Новое количество на складе (текущее: " +
+                product.getStockQuantity() + "): ");
+        if (!stockInput.trim().isEmpty()) {
+            try {
+                int stock = Integer.parseInt(stockInput.trim());
+                if (stock >= 0) {
+                    product.setStockQuantity(stock);
+                } else {
+                    System.out.println("Количество не может быть отрицательным.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Некорректный формат количества.");
+            }
+        }
+    }
+
+    /**
+     * Сохраняет обновлённый товар и записывает событие в систему аудита.
+     *
+     * @param product обновлённый товар
+     */
+    private void saveAndAudit(Product product) {
+        if (productUseCase.updateProduct(product)) {
+            Long userId = userUseCase.getCurrentUserId();
+            String username = userUseCase.getCurrentUsername();
+            if (userId != null && username != null) {
+                auditUseCase.logProductAction(
+                        userId,
+                        username,
+                        "РЕДАКТИРОВАНИЕ_ТОВАРА",
+                        "Отредактирован товар: " + product.getName(),
+                        product.getId()
+                );
+            }
+            System.out.println(PRODUCT_UPDATED);
+        } else {
+            System.out.println(PRODUCT_UPDATE_FAILED);
         }
     }
 }

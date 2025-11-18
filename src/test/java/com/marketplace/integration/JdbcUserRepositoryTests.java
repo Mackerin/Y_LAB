@@ -2,17 +2,16 @@ package com.marketplace.integration;
 
 import com.marketplace.adapter.out.JdbcUserRepository;
 import com.marketplace.domain.model.User;
-import com.marketplace.liquibase.LiquibaseMigrationRunner;
+import com.marketplace.exceptions.DataAccessException;
+import com.marketplace.exceptions.EntityNotFoundException;
 import com.marketplace.repository.rowmappers.UserRowMapper;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
@@ -21,40 +20,14 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Интеграционные тесты для репозитория пользователей. Проверяют корректность работы с реальной PostgreSQL-базой данных,
- * запущенной в Docker-контейнере через Testcontainers.
- */
 @Testcontainers
-class JdbcUserRepositoryTests {
-
-    /**
-     * Testcontainers-контейнер с PostgreSQL. Используется один контейнер на весь класс для ускорения выполнения.
-     */
-    @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15")
-            .withDatabaseName("testdb")
-            .withUsername("testuser")
-            .withPassword("testpass");
-
+@DisplayName("Интеграционные тесты для JdbcUserRepository")
+class JdbcUserRepositoryTests extends BaseIntegrationTest {
     private JdbcUserRepository userRepository;
 
-    /**
-     * Подготавливает среду перед каждым тестом:
-     * - применяет Liquibase-миграции;
-     * - очищает таблицу entity.users и сбрасывает sequence;
-     * - создаёт репозиторий с подключением к контейнеру.
-     */
     @BeforeEach
     void setUp() throws SQLException {
-        try (Connection conn = DriverManager.getConnection(
-                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
-            LiquibaseMigrationRunner.runMigrations(conn, "service",
-                    "db/changelog/db.changelog-master.xml");
-        }
-
-        try (Connection conn = DriverManager.getConnection(
-                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+        try (Connection conn = getTestConnection();
              Statement stmt = conn.createStatement()) {
             stmt.execute("DELETE FROM entity.users");
             stmt.execute("ALTER SEQUENCE entity.user_seq RESTART WITH 1");
@@ -63,20 +36,13 @@ class JdbcUserRepositoryTests {
         userRepository = new JdbcUserRepository(UserRowMapper.INSTANCE) {
             @Override
             protected Connection getConnection() throws SQLException {
-                return DriverManager.getConnection(
-                        postgres.getJdbcUrl(),
-                        postgres.getUsername(),
-                        postgres.getPassword()
-                );
+                return getTestConnection();
             }
         };
     }
 
-    /**
-     * Проверяет, что при сохранении нового пользователя ему присваивается уникальный ID через sequence, и все поля
-     * сохраняются корректно.
-     */
     @Test
+    @DisplayName("При сохранении нового пользователя ему присваивается ID и сохраняются все поля")
     void saveNewUserWithGeneratedIdTest() {
         User user = new User(null, "имя", "secret123", "USER", true);
 
@@ -91,20 +57,16 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что попытка сохранить пользователя с null полями приводит к исключению.
-     */
     @Test
+    @DisplayName("Попытка сохранить пользователя с null полями вызывает исключение")
     void saveUserWithNullUsernameAndIdTest() {
         User invalid = new User(null, null, "password", "USER", true);
         assertThatThrownBy(() -> userRepository.save(invalid))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(DataAccessException.class);
     }
 
-    /**
-     * Проверяет корректное сохранение и последующее получение неактивного пользователя.
-     */
     @Test
+    @DisplayName("Сохранение и получение неактивного пользователя работает корректно")
     void saveAndFindInactiveUserTest() {
         User user = new User(null, "inactive_user", "password", "USER", false);
         User saved = userRepository.save(user);
@@ -116,10 +78,8 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что репозиторий корректно сохраняет пользователя с максимальной допустимой длиной имени и пароля.
-     */
     @Test
+    @DisplayName("Пользователь с максимальной длиной имени и пароля сохраняется успешно")
     void saveUserWithMaxLengthFieldsTest() {
         String longUsername = "u".repeat(50);
         String longPassword = "p".repeat(255);
@@ -132,48 +92,39 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что попытка сохранить пользователя с именем длиной 51 символ вызывает исключение.
-     */
     @Test
+    @DisplayName("Попытка сохранить пользователя с именем длиной 51 символ вызывает исключение")
     void saveUserWithUsernameExceedingMaxLengthTest() {
         String tooLong = "u".repeat(51);
         User user = new User(null, tooLong, "password", "USER", true);
         assertThatThrownBy(() -> userRepository.save(user))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(DataAccessException.class);
     }
 
-    /**
-     * Проверяет, что попытка сохранить пользователя с паролем длиной 256 символов вызывает исключение.
-     */
     @Test
+    @DisplayName("Попытка сохранить пользователя с паролем длиной 256 символов вызывает исключение")
     void saveUserWithPasswordExceedingMaxLengthTest() {
         String tooLong = "p".repeat(256);
         User user = new User(null, "user", tooLong, "USER", true);
         assertThatThrownBy(() -> userRepository.save(user))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(DataAccessException.class);
     }
 
-    /**
-     * Проверяет, что при попытке сохранить второго пользователя с уже существующим именем, транзакция откатывается,
-     * и в таблице остаётся только один исходный пользователь.
-     */
     @Test
+    @DisplayName("Повторное сохранение пользователя с уже существующим именем откатывает транзакцию")
     void rollbackOnDuplicateUsernameTest() {
         userRepository.save(new User(null, "тестПользователь", "pass1", "USER", true));
         assertThatThrownBy(() ->
                 userRepository.save(new User(null, "тестПользователь", "pass2", "USER",
                         true))
-        ).isInstanceOf(RuntimeException.class);
+        ).isInstanceOf(DataAccessException.class);
 
         List<User> all = userRepository.findAll();
         assertThat(all).hasSize(1);
     }
 
-    /**
-     * Проверяет, что поиск пользователя по существующему ID возвращает корректный объект.
-     */
     @Test
+    @DisplayName("Поиск пользователя по существующему ID возвращает корректный объект")
     void findUserByValidIdTest() {
         User user = userRepository.save(new User(null, "Боб", "password", "ADMIN", true));
 
@@ -186,19 +137,15 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что поиск пользователя по несуществующему ID возвращает пустой Optional.
-     */
     @Test
+    @DisplayName("Поиск пользователя по несуществующему ID возвращает пустой Optional")
     void findUserByInvalidIdTest() {
         Optional<User> found = userRepository.findById(999L);
         assertThat(found).as("Пользователь не найден").isEmpty();
     }
 
-    /**
-     * Проверяет, что поиск пользователя по существующему имени возвращает корректный объект.
-     */
     @Test
+    @DisplayName("Поиск пользователя по существующему имени возвращает корректный объект")
     void findUserByValidUsernameTest() {
         userRepository.save(new User(null, "юзер", "passUser", "USER", false));
 
@@ -211,19 +158,15 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что поиск по несуществующему имени пользователя возвращает пустой Optional.
-     */
     @Test
+    @DisplayName("Поиск по несуществующему имени пользователя возвращает пустой Optional")
     void findUserByInvalidUsernameTest() {
         Optional<User> found = userRepository.findByUsername("несуществующий");
         assertThat(found).as("Пользователь не найден").isEmpty();
     }
 
-    /**
-     * Проверяет, что метод findAll() возвращает всех пользователей, отсортированных по ID.
-     */
     @Test
+    @DisplayName("Метод findAll() возвращает всех пользователей, отсортированных по ID")
     void findAllUsersTest() {
         userRepository.save(new User(null, "user1", "pass1", "USER", true));
         userRepository.save(new User(null, "user2", "pass2", "ADMIN", true));
@@ -238,29 +181,23 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что findAll() возвращает пустой список, если пользователей нет.
-     */
     @Test
+    @DisplayName("Метод findAll() возвращает пустой список, если пользователей нет")
     void findAllWhenNoUsersTest() {
         List<User> users = userRepository.findAll();
         assertThat(users).isEmpty();
     }
 
-    /**
-     * Проверяет, что метод count() возвращает точное количество записей в таблице.
-     */
     @Test
+    @DisplayName("Метод count() возвращает точное количество записей в таблице")
     void countUsersTest() {
         userRepository.save(new User(null, "anton", "passA", "USER", true));
         userRepository.save(new User(null, "boris", "passB", "USER", true));
         assertThat(userRepository.count()).isEqualTo(2L);
     }
 
-    /**
-     * Проверяет, что обновление существующего пользователя изменяет все переданные поля.
-     */
     @Test
+    @DisplayName("Обновление существующего пользователя изменяет все переданные поля")
     void updateUserTest() {
         User saved = userRepository.save(new User(null, "староеИмя", "oldPass", "USER",
                 true));
@@ -276,14 +213,12 @@ class JdbcUserRepositoryTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что при попытке обновить несуществующего пользователя выбрасывается исключение.
-     */
     @Test
+    @DisplayName("Попытка обновить несуществующего пользователя вызывает исключение")
     void updateNonExistentUserTest() {
         User nonExistent = new User(999L, "несуществующий", "pass", "USER", true);
         assertThatThrownBy(() -> userRepository.save(nonExistent))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(EntityNotFoundException.class)
                 .hasMessageContaining("Пользователь не найден для обновления");
     }
 }

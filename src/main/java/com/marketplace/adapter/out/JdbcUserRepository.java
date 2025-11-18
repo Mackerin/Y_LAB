@@ -3,6 +3,8 @@ package com.marketplace.adapter.out;
 import com.marketplace.application.port.out.UserRepository;
 import com.marketplace.config.DatabaseConfig;
 import com.marketplace.domain.model.User;
+import com.marketplace.exceptions.DataAccessException;
+import com.marketplace.exceptions.EntityNotFoundException;
 import com.marketplace.repository.rowmappers.UserRowMapper;
 
 import java.sql.*;
@@ -36,7 +38,7 @@ public class JdbcUserRepository implements UserRepository {
      *
      * @param id идентификатор пользователя
      * @return Optional с пользователем, если найден, и пустой - если нет
-     * @throws RuntimeException ошибка выполнения SQL-запроса
+     * @throws DataAccessException ошибка выполнения SQL-запроса
      */
     @Override
     public Optional<User> findById(Long id) {
@@ -48,7 +50,7 @@ public class JdbcUserRepository implements UserRepository {
      *
      * @param username имя пользователя
      * @return Optional с пользователем, если найден, и пустой - если нет
-     * @throws RuntimeException ошибка выполнения SQL-запроса
+     * @throws DataAccessException ошибка выполнения SQL-запроса
      */
     @Override
     public Optional<User> findByUsername(String username) {
@@ -59,7 +61,7 @@ public class JdbcUserRepository implements UserRepository {
      * Получает всех пользователей из базы данных.
      *
      * @return список всех пользователей
-     * @throws RuntimeException ошибка выполнения SQL-запроса
+     * @throws DataAccessException ошибка выполнения SQL-запроса
      */
     @Override
     public List<User> findAll() {
@@ -70,7 +72,7 @@ public class JdbcUserRepository implements UserRepository {
      * Возвращает общее количество пользователей в системе.
      *
      * @return количество записей в таблице entity.users
-     * @throws RuntimeException ошибка выполнения SQL-запроса
+     * @throws DataAccessException ошибка выполнения SQL-запроса
      */
     @Override
     public long count() {
@@ -79,7 +81,7 @@ public class JdbcUserRepository implements UserRepository {
              ResultSet rs = stmt.executeQuery()) {
             return rs.next() ? rs.getLong(1) : 0L;
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка подсчёта пользователей", e);
+            throw new DataAccessException("Ошибка подсчёта пользователей", e);
         }
     }
 
@@ -89,7 +91,7 @@ public class JdbcUserRepository implements UserRepository {
      *
      * @param user пользователь для сохранения
      * @return сохранённый пользователь
-     * @throws RuntimeException ошибка подключения или выполнения SQL-запроса
+     * @throws DataAccessException ошибка подключения или выполнения SQL-запроса
      */
     @Override
     public User save(User user) {
@@ -101,10 +103,10 @@ public class JdbcUserRepository implements UserRepository {
                 return saved;
             } catch (SQLException e) {
                 conn.rollback();
-                throw new RuntimeException("Ошибка сохранения пользователя", e);
+                throw new DataAccessException("Ошибка сохранения пользователя", e);
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка подключения к БД", e);
+            throw new DataAccessException("Ошибка подключения к БД", e);
         }
     }
 
@@ -118,10 +120,7 @@ public class JdbcUserRepository implements UserRepository {
      */
     private User insert(Connection conn, User user) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(USER_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-            stmt.setString(1, user.getUsername());
-            stmt.setString(2, user.getPassword());
-            stmt.setString(3, user.getRole());
-            stmt.setBoolean(4, user.isActive());
+            setUserParameters(stmt, user);
 
             if (stmt.executeUpdate() == 0) {
                 throw new SQLException("Пользователь не вставлен");
@@ -129,8 +128,13 @@ public class JdbcUserRepository implements UserRepository {
 
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
-                    return new User(keys.getLong(1),
-                            user.getUsername(), user.getPassword(), user.getRole(), user.isActive());
+                    return new User(
+                            keys.getLong(1),
+                            user.getUsername(),
+                            user.getPassword(),
+                            user.getRole(),
+                            user.isActive()
+                    );
                 } else {
                     throw new SQLException("ID не сгенерирован");
                 }
@@ -144,22 +148,33 @@ public class JdbcUserRepository implements UserRepository {
      * @param conn соединение с БД
      * @param user пользователь с установленным ID и новыми данными
      * @return обновлённый пользователь
-     * @throws SQLException     ошибка выполнения SQL-запроса
-     * @throws RuntimeException ошибка если пользователь не найден
+     * @throws SQLException            ошибка выполнения SQL-запроса
+     * @throws EntityNotFoundException ошибка если пользователь не найден
      */
     private User update(Connection conn, User user) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(USER_UPDATE)) {
-            stmt.setString(1, user.getUsername());
-            stmt.setString(2, user.getPassword());
-            stmt.setString(3, user.getRole());
-            stmt.setBoolean(4, user.isActive());
+            setUserParameters(stmt, user);
             stmt.setLong(5, user.getId());
 
             if (stmt.executeUpdate() == 0) {
-                throw new RuntimeException("Пользователь не найден для обновления");
+                throw new EntityNotFoundException("Пользователь не найден для обновления");
             }
             return new User(user.getId(), user.getUsername(), user.getPassword(), user.getRole(), user.isActive());
         }
+    }
+
+    /**
+     * Устанавливает общие параметры пользователя в PreparedStatement.
+     *
+     * @param stmt PreparedStatement
+     * @param user пользователь, чьи данные нужно установить
+     * @throws SQLException ошибка при установке параметров
+     */
+    private void setUserParameters(PreparedStatement stmt, User user) throws SQLException {
+        stmt.setString(1, user.getUsername());
+        stmt.setString(2, user.getPassword());
+        stmt.setString(3, user.getRole());
+        stmt.setBoolean(4, user.isActive());
     }
 
     /**
@@ -168,7 +183,7 @@ public class JdbcUserRepository implements UserRepository {
      * @param sql   SQL-запрос с параметром
      * @param param значение параметра
      * @return Optional с объектом или пустой
-     * @throws RuntimeException ошибка выполнения запроса
+     * @throws DataAccessException ошибка выполнения запроса
      */
     private Optional<User> executeForObject(String sql, Object param) {
         try (Connection conn = getConnection();
@@ -180,7 +195,7 @@ public class JdbcUserRepository implements UserRepository {
             }
             return Optional.empty();
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка выполнения запроса", e);
+            throw new DataAccessException("Ошибка выполнения запроса", e);
         }
     }
 
@@ -190,7 +205,7 @@ public class JdbcUserRepository implements UserRepository {
      * @param sql    SQL-запрос
      * @param params параметры для подстановки в запрос
      * @return список объектов {@link User}
-     * @throws RuntimeException ошибка выполнения запроса
+     * @throws DataAccessException ошибка выполнения запроса
      */
     private List<User> executeQuery(String sql, Object... params) {
         try (Connection conn = getConnection();
@@ -201,7 +216,7 @@ public class JdbcUserRepository implements UserRepository {
             ResultSet rs = stmt.executeQuery();
             return mapToList(rs, rowMapper);
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка выполнения запроса", e);
+            throw new DataAccessException("Ошибка выполнения запроса", e);
         }
     }
 

@@ -6,6 +6,8 @@
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <include file="changes/001_create_schemas_and_tables.xml" relativeToChangelogFile="true"/>
-    <include file="changes/002_insert_initial_data.xml"  relativeToChangelogFile="true"/>
+    <include file="changes/002_insert_categories.xml" relativeToChangelogFile="true"/>
+    <include file="changes/003_insert_users.xml" relativeToChangelogFile="true"/>
+    <include file="changes/004_insert_products.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

@@ -37,23 +37,55 @@ public class ViewMetricsCommand implements MenuCommand {
     public void execute() {
         System.out.println(METRICS_HEADER);
 
+        printBasicMetrics();
+        Map<String, Object> metrics = productUseCase.getSystemMetrics();
+        printPerformanceMetrics(metrics);
+        printCacheMetrics(metrics);
+        printRequestTimeDetails(metrics);
+        printRequestCounts(metrics);
+    }
+
+    /**
+     * Выводит базовую статистику - общее количество товаров, пользователей и активных пользователей.
+     */
+    private void printBasicMetrics() {
         System.out.println(BASIC_METRICS_HEADER);
         System.out.println(TOTAL_PRODUCTS_MESSAGE + productUseCase.getTotalProducts());
         System.out.println(TOTAL_USERS + userUseCase.getTotalUsers());
         System.out.println(ACTIVE_USERS + userUseCase.getActiveUsersCount());
+    }
 
-        Map<String, Object> metrics = productUseCase.getSystemMetrics();
-
+    /**
+     * Выводит общие метрики производительности системы - общее число обработанных запросов и время непрерывной работы.
+     *
+     * @param metrics мапа с системными метриками
+     */
+    private void printPerformanceMetrics(Map<String, Object> metrics) {
         System.out.println(PERFORMANCE_HEADER);
         System.out.println(TOTAL_REQUESTS_MESSAGE + metrics.get(TOTAL_REQUESTS));
         System.out.println(SYSTEM_UPTIME_MESSAGE + metrics.get(SYSTEM_UPTIME));
+    }
 
+    /**
+     * Выводит информацию о состоянии кэша - размер кэша товаров, поисковых запросов и процент попаданий в кэш.
+     *
+     * @param metrics мапа с системными метриками
+     */
+    private void printCacheMetrics(Map<String, Object> metrics) {
         System.out.println(CACHE_HEADER);
         System.out.println(PRODUCT_CACHE_SIZE_MESSAGE + metrics.get(PRODUCT_CACHE_SIZE));
         System.out.println(SEARCH_CACHE_SIZE_MESSAGE + metrics.get(SEARCH_CACHE_SIZE));
         System.out.printf(CACHE_HIT_RATE_MESSAGE, metrics.get(CACHE_HIT_RATE));
+    }
 
-        @SuppressWarnings("unchecked")
+    /**
+     * Выводит детальную статистику по времени выполнения операций - среднее, максимальное время и количество вызовов
+     * для каждого типа операции.
+     *
+     * @param metrics мапа с системными метриками
+     */
+    @SuppressWarnings("unchecked")
+    private void printRequestTimeDetails(Map<String, Object> metrics) {
         Map<String, Object> performance = (Map<String, Object>) metrics.get(PERFORMANCE);
         if (performance != null && !performance.isEmpty()) {
             System.out.println(REQUEST_TIME_HEADER);
@@ -89,8 +121,15 @@ public class ViewMetricsCommand implements MenuCommand {
                 }
             }
         }
+    }
 
-        @SuppressWarnings("unchecked")
+    /**
+     * Выводит общее количество выполненных операций по каждому типу действия, исключая операции с нулевым счётчиком.
+     *
+     * @param metrics мапа с системными метриками
+     */
+    @SuppressWarnings("unchecked")
+    private void printRequestCounts(Map<String, Object> metrics) {
         Map<String, Long> counts = (Map<String, Long>) metrics.get(REQUEST_COUNTS);
         if (counts != null && !counts.isEmpty()) {
             System.out.println(REQUEST_COUNTS_HEADER);

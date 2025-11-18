@@ -1,9 +1,12 @@
 package com.marketplace.constants;
 
+import lombok.experimental.UtilityClass;
+
 /**
  * Константы, связанные с пользователями системы.
  */
-public final class UserConstants {
-    public static final String ADMIN_ROLE = "ADMIN";
-    public static final String USER_ROLE = "USER";
+@UtilityClass
+public class UserConstants {
+    public String ADMIN_ROLE = "ADMIN";
+    public String USER_ROLE = "USER";
 }

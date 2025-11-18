@@ -1,24 +1,29 @@
 package com.marketplace.constants;
 
+import lombok.experimental.UtilityClass;
+
 /**
  * Константы SQL-запросов для репозиториев.
  */
-public final class DbSchemaConstants {
+@UtilityClass
+public class DbSchemaConstants {
 
-    // === Аудит ===
-    public static final String AUDIT_INSERT = """
+    /**
+     * Константы запросов для аудита.
+     */
+    public String AUDIT_INSERT = """
             INSERT INTO service.audit_log (user_id, username, action, entity_type, entity_id, timestamp)
             VALUES (?, ?, ?, ?, ?, ?)
             """;
 
-    public static final String AUDIT_FIND_BY_USER_ID = """
+    public String AUDIT_FIND_BY_USER_ID = """
             SELECT id, user_id, username, action, entity_type, entity_id, timestamp
             FROM service.audit_log
             WHERE user_id = ?
             ORDER BY timestamp DESC
             """;
 
-    public static final String AUDIT_FIND_BY_USERNAME = """
+    public String AUDIT_FIND_BY_USERNAME = """
             SELECT a.id, a.user_id, a.action, a.entity_type, a.entity_id, a.timestamp, u.username
             FROM service.audit_log a
             JOIN entity.users u ON a.user_id = u.id
@@ -26,15 +31,17 @@ public final class DbSchemaConstants {
             ORDER BY a.timestamp DESC
             """;
 
-    public static final String AUDIT_FIND_ALL = """
+    public String AUDIT_FIND_ALL = """
             SELECT a.id, a.user_id, a.action, a.entity_type, a.entity_id, a.timestamp, u.username
             FROM service.audit_log a
             JOIN entity.users u ON a.user_id = u.id
             ORDER BY a.id ASC
             """;
 
-    // === Товары ===
-    public static final String PRODUCT_FIND_BY_ID = """
+    /**
+     * Константы запросов для товаров.
+     */
+    public String PRODUCT_FIND_BY_ID = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -44,7 +51,7 @@ public final class DbSchemaConstants {
             WHERE p.id = ?
             """;
 
-    public static final String PRODUCT_FIND_ALL = """
+    public String PRODUCT_FIND_ALL = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -54,7 +61,7 @@ public final class DbSchemaConstants {
             ORDER BY p.id ASC
             """;
 
-    public static final String PRODUCT_FIND_BY_CATEGORY = """
+    public String PRODUCT_FIND_BY_CATEGORY = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -65,7 +72,7 @@ public final class DbSchemaConstants {
             ORDER BY p.name
             """;
 
-    public static final String PRODUCT_FIND_BY_BRAND = """
+    public String PRODUCT_FIND_BY_BRAND = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -76,7 +83,7 @@ public final class DbSchemaConstants {
             ORDER BY p.name
             """;
 
-    public static final String PRODUCT_FIND_BY_NAME = """
+    public String PRODUCT_FIND_BY_NAME = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -87,7 +94,7 @@ public final class DbSchemaConstants {
             ORDER BY p.name
             """;
 
-    public static final String PRODUCT_FIND_BY_PRICE_RANGE = """
+    public String PRODUCT_FIND_BY_PRICE_RANGE = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -98,7 +105,7 @@ public final class DbSchemaConstants {
             ORDER BY p.price
             """;
 
-    public static final String PRODUCT_SEARCH_BY_KEYWORD = """
+    public String PRODUCT_SEARCH_BY_KEYWORD = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
                    p.created_at AS product_created_at, p.updated_at AS product_updated_at,
@@ -112,30 +119,32 @@ public final class DbSchemaConstants {
             ORDER BY p.name
             """;
 
-    public static final String PRODUCT_COUNT = "SELECT COUNT(*) FROM entity.products";
+    public String PRODUCT_COUNT = "SELECT COUNT(*) FROM entity.products";
 
-    public static final String PRODUCT_DELETE = "DELETE FROM entity.products WHERE id = ?";
+    public String PRODUCT_DELETE = "DELETE FROM entity.products WHERE id = ?";
 
-    public static final String PRODUCT_INSERT = """
+    public String PRODUCT_INSERT = """
             INSERT INTO entity.products (name, description, price, brand, category_id, stock_quantity, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
-    public static final String PRODUCT_UPDATE = """
+    public String PRODUCT_UPDATE = """
             UPDATE entity.products
             SET name = ?, description = ?, price = ?, brand = ?, category_id = ?, stock_quantity = ?, updated_at = ?
             WHERE id = ?
             """;
 
-    // === Пользователи ===
-    public static final String USER_FIND_BY_ID =
+    /**
+     * Константы запросов для пользователей.
+     */
+    public String USER_FIND_BY_ID =
             "SELECT id, username, password, role, is_active FROM entity.users WHERE id = ?";
-    public static final String USER_FIND_BY_USERNAME =
+    public String USER_FIND_BY_USERNAME =
             "SELECT id, username, password, role, is_active FROM entity.users WHERE username = ?";
-    public static final String USER_FIND_ALL = "SELECT id, username, password, role, is_active FROM entity.users";
-    public static final String USER_COUNT = "SELECT COUNT(*) FROM entity.users";
-    public static final String USER_INSERT =
+    public String USER_FIND_ALL = "SELECT id, username, password, role, is_active FROM entity.users";
+    public String USER_COUNT = "SELECT COUNT(*) FROM entity.users";
+    public String USER_INSERT =
             "INSERT INTO entity.users (username, password, role, is_active) VALUES (?, ?, ?, ?)";
-    public static final String USER_UPDATE =
+    public String USER_UPDATE =
             "UPDATE entity.users SET username = ?, password = ?, role = ?, is_active = ? WHERE id = ?";
 }
