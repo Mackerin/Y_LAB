@@ -1,5 +1,7 @@
 package com.marketplace.domain.service;
 
+import com.marketplace.annotation.Auditable;
+import com.marketplace.annotation.LogExecutionTime;
 import com.marketplace.application.port.in.UserUseCase;
 import com.marketplace.application.port.out.UserRepository;
 import com.marketplace.domain.model.User;
@@ -37,6 +39,8 @@ public class UserService implements UserUseCase {
      * @return true, если аутентификация успешна и пользователь активен
      * @throws IllegalArgumentException если логин или пароль пусты
      */
+    @Auditable(action = "ВХОД", entityType = "User")
+    @LogExecutionTime
     @Override
     public boolean login(String username, String password) {
         validateCredentials(username, password);
@@ -56,6 +60,8 @@ public class UserService implements UserUseCase {
     /**
      * {@inheritDoc}
      */
+    @Auditable(action = "ВЫХОД", entityType = "User")
+    @LogExecutionTime
     @Override
     public void logout() {
         if (currentUser != null) {

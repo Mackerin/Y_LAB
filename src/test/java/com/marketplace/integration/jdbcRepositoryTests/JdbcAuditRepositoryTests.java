@@ -1,20 +1,19 @@
-package com.marketplace.integration;
+package com.marketplace.integration.jdbcRepositoryTests;
 
 import com.marketplace.adapter.out.JdbcAuditRepository;
 import com.marketplace.domain.model.AuditLog;
+import com.marketplace.integration.BaseIntegrationTest;
 import com.marketplace.repository.rowmappers.AuditLogRowMapper;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.*;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Testcontainers
 @DisplayName("Интеграционные тесты для JdbcAuditRepository")
 class JdbcAuditRepositoryTests extends BaseIntegrationTest {
 
@@ -38,15 +37,6 @@ class JdbcAuditRepositoryTests extends BaseIntegrationTest {
              Statement stmt = conn.createStatement()) {
             stmt.execute("DELETE FROM service.audit_log");
             stmt.execute("ALTER SEQUENCE service.audit_seq RESTART WITH 1");
-
-            stmt.execute("DELETE FROM entity.users");
-            stmt.execute("ALTER SEQUENCE entity.user_seq RESTART WITH 1");
-
-            stmt.execute("""
-                    INSERT INTO entity.users (username, password, role, is_active)
-                    VALUES ('admin', 'admin123', 'ADMIN', true),
-                           ('user', 'user123', 'USER', true)
-                    """);
         }
 
         auditRepository = new JdbcAuditRepository(AuditLogRowMapper.INSTANCE) {

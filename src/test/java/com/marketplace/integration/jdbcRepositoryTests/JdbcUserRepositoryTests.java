@@ -1,15 +1,13 @@
-package com.marketplace.integration;
+package com.marketplace.integration.jdbcRepositoryTests;
 
 import com.marketplace.adapter.out.JdbcUserRepository;
 import com.marketplace.domain.model.User;
 import com.marketplace.exceptions.DataAccessException;
 import com.marketplace.exceptions.EntityNotFoundException;
+import com.marketplace.integration.BaseIntegrationTest;
 import com.marketplace.repository.rowmappers.UserRowMapper;
 import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.*;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -20,7 +18,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@Testcontainers
 @DisplayName("Интеграционные тесты для JdbcUserRepository")
 class JdbcUserRepositoryTests extends BaseIntegrationTest {
     private JdbcUserRepository userRepository;
@@ -39,6 +36,11 @@ class JdbcUserRepositoryTests extends BaseIntegrationTest {
                 return getTestConnection();
             }
         };
+    }
+
+    @AfterEach
+    void tearDown() throws SQLException {
+        restoreTestUsers();
     }
 
     @Test

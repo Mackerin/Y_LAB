@@ -9,10 +9,12 @@ import liquibase.database.DatabaseFactory;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.exception.LiquibaseException;
 import liquibase.resource.ClassLoaderResourceAccessor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
  * Класс для запуска миграций базы данных с помощью Liquibase. Может работать как самостоятельно при старте приложения,
@@ -20,16 +22,25 @@ import java.sql.SQLException;
  */
 public class LiquibaseMigrationRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(LiquibaseMigrationRunner.class);
+
     /**
-     * Запускает миграции Liquibase, используя настройки из {@link DatabaseConfig}. Перед применением миграций создаёт
-     * схему service, так как Liquibase должен размещать свои служебные таблицы в уже существующей схеме.
+     * Запускает миграции Liquibase с настройками из DatabaseConfig.
      */
     public static void runMigrations() {
         DatabaseConfig config = new DatabaseConfig();
+        try {
+            Class.forName("org.postgresql.Driver");
+        } catch (ClassNotFoundException e) {
+            log.error("❌ PostgreSQL драйвер не найден!", e);
+            throw new RuntimeException("PostgreSQL драйвер не найден", e);
+        }
+
         try (Connection connection = config.getConnection()) {
-            try (PreparedStatement stmt = connection.prepareStatement(
-                    "CREATE SCHEMA IF NOT EXISTS service;")) {
-                stmt.execute();
+
+            try (Statement stmt = connection.createStatement()) {
+                stmt.execute("CREATE SCHEMA IF NOT EXISTS service;");
+                log.info("✅ Схема 'service' проверена/создана");
             }
 
             Database database = DatabaseFactory.getInstance()
@@ -44,30 +55,27 @@ public class LiquibaseMigrationRunner {
             );
 
             liquibase.update(new Contexts(), new LabelExpression());
-            System.out.println("✅ Liquibase миграции успешно применены.");
+            log.info("✅ Liquibase миграции успешно применены.");
+
         } catch (SQLException | LiquibaseException e) {
-            System.err.println("❌ Ошибка при применении Liquibase миграций:");
-            e.printStackTrace();
+            log.error("❌ Ошибка при применении миграций Liquibase", e);
             throw new RuntimeException("Не удалось применить миграции", e);
         }
     }
 
     /**
-     * Применяет миграции Liquibase к заданному подключению.
-     * Аналогично основному методу, гарантирует существование схемы для служебных таблиц. Используется в интеграционных
-     * тестах с Testcontainers.
-     *
-     * @param connection      активное соединение с БД
-     * @param liquibaseSchema имя схемы, в которой будут размещены служебные таблицы Liquibase
-     * @param changelogPath   путь к master-файлу changelog в classpath
-     * @throws RuntimeException ошибка при применении миграций
+     * Запуск миграций для конкретного подключения (для тестов с Testcontainers).
      */
     public static void runMigrations(Connection connection, String liquibaseSchema, String changelogPath) {
-        try {
-            try (var stmt = connection.createStatement()) {
-                stmt.execute("CREATE SCHEMA IF NOT EXISTS service");
-            }
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute("CREATE SCHEMA IF NOT EXISTS " + liquibaseSchema + ";");
+            log.info("✅ Схема '{}' проверена/создана", liquibaseSchema);
+        } catch (SQLException e) {
+            log.error("❌ Ошибка при создании схемы '{}'", liquibaseSchema, e);
+            throw new RuntimeException("Не удалось создать схему " + liquibaseSchema, e);
+        }
 
+        try {
             Database database = DatabaseFactory.getInstance()
                     .findCorrectDatabaseImplementation(new JdbcConnection(connection));
             database.setLiquibaseSchemaName(liquibaseSchema);
@@ -79,7 +87,9 @@ public class LiquibaseMigrationRunner {
             );
 
             liquibase.update(new Contexts(), new LabelExpression());
-        } catch (LiquibaseException | SQLException e) {
+            log.info("✅ Liquibase миграции применены к подключению.");
+        } catch (LiquibaseException e) {
+            log.error("❌ Ошибка применения миграций к подключению", e);
             throw new RuntimeException("Ошибка применения миграций к подключению", e);
         }
     }

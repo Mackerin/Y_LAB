@@ -7,6 +7,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
  * Базовый абстрактный класс для всех интеграционных тестов, использующих Testcontainers. Обеспечивает единую точку
@@ -34,6 +35,31 @@ public abstract class BaseIntegrationTest {
                 postgres.getPassword())) {
             LiquibaseMigrationRunner.runMigrations(conn, "service",
                     "db/changelog/db.changelog-master.xml");
+        }
+    }
+
+    /**
+     * Восстанавливает стандартных пользователей в базе данных. Используется для подготовки предсказуемого
+     * состояния базы данных перед каждым тестом.
+     *
+     * @throws SQLException если произошла ошибка при выполнении SQL запросов
+     */
+    protected void restoreTestUsers() throws SQLException {
+        try (Connection conn = getTestConnection();
+             Statement stmt = conn.createStatement()) {
+
+            stmt.execute("DELETE FROM entity.users WHERE id IN (1, 2)");
+
+            stmt.execute("""
+            INSERT INTO entity.users (id, username, password, role, created_at) 
+            VALUES 
+            (1, 'admin', 'adminPass', 'ADMIN', CURRENT_TIMESTAMP),
+            (2, 'user', 'userPass', 'USER', CURRENT_TIMESTAMP)
+            ON CONFLICT (id) DO UPDATE SET
+                username = EXCLUDED.username,
+                password = EXCLUDED.password,
+                role = EXCLUDED.role
+            """);
         }
     }
 
