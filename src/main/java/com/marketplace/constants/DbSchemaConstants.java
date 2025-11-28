@@ -1,11 +1,17 @@
 package com.marketplace.constants;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 /**
  * Константы SQL-запросов для репозиториев.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DbSchemaConstants {
 
-    // === Аудит ===
+    /**
+     * Константы запросов для аудита.
+     */
     public static final String AUDIT_INSERT = """
             INSERT INTO service.audit_log (user_id, username, action, entity_type, entity_id, timestamp)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -33,7 +39,9 @@ public final class DbSchemaConstants {
             ORDER BY a.id ASC
             """;
 
-    // === Товары ===
+    /**
+     * Константы запросов для товаров.
+     */
     public static final String PRODUCT_FIND_BY_ID = """
             SELECT p.id AS product_id, p.name AS product_name, p.description AS product_description,
                    p.price AS product_price, p.brand AS product_brand, p.stock_quantity AS product_stock_quantity,
@@ -127,7 +135,9 @@ public final class DbSchemaConstants {
             WHERE id = ?
             """;
 
-    // === Пользователи ===
+    /**
+     * Константы запросов для пользователей.
+     */
     public static final String USER_FIND_BY_ID =
             "SELECT id, username, password, role, is_active FROM entity.users WHERE id = ?";
     public static final String USER_FIND_BY_USERNAME =

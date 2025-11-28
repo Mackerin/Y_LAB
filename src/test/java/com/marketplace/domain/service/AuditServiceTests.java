@@ -3,6 +3,7 @@ package com.marketplace.domain.service;
 import com.marketplace.application.port.out.AuditRepository;
 import com.marketplace.domain.model.AuditLog;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -15,11 +16,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * Набор unit-тестов для AuditService.
- * Проверяет логику ведения журнала аудита и валидацию входных данных.
- */
 @ExtendWith(MockitoExtension.class)
+@DisplayName("Тесты для AuditService")
 class AuditServiceTests {
 
     @Mock
@@ -27,46 +25,35 @@ class AuditServiceTests {
 
     private AuditService auditService;
 
-    /**
-     * Инициализирует тестовые зависимости перед каждым тестом.
-     */
     @BeforeEach
     void setUp() {
         auditService = new AuditService(auditRepository);
     }
 
-    /**
-     * Проверяет, что запись о входе в систему сохраняется в репозиторий.
-     */
     @Test
+    @DisplayName("Вход с корректным ID пользователя и именем успешно сохраняется в аудит")
     void loginWithValidUserIdAndUsernameLogTest() {
         auditService.logLogin(1L, "admin");
-        verify(auditRepository, times(1)).save(any(AuditLog.class));
+        verify(auditRepository).save(any(AuditLog.class));
     }
 
-    /**
-     * Проверяет, что запись о выходе из системы сохраняется в репозиторий.
-     */
     @Test
+    @DisplayName("Выход с корректным ID пользователя и именем успешно сохраняется в аудит")
     void logoutWithValidUserIdAndUsernameLogTest() {
         auditService.logLogout(1L, "admin");
-        verify(auditRepository, times(1)).save(any(AuditLog.class));
+        verify(auditRepository).save(any(AuditLog.class));
     }
 
-    /**
-     * Проверяет, что запись о бизнес-действии сохраняется в репозиторий.
-     */
     @Test
+    @DisplayName("Действие с товаром с корректными данными успешно сохраняется в аудит")
     void productActionWithValidDataLogTest() {
         auditService.logProductAction(1L, "admin", "CREATE", "Товар создан",
                 100L);
-        verify(auditRepository, times(1)).save(any(AuditLog.class));
+        verify(auditRepository).save(any(AuditLog.class));
     }
 
-    /**
-     * Проверяет, что попытка записи аудита с null userId вызывает исключение.
-     */
     @Test
+    @DisplayName("Попытка записать аудит с null ID пользователя вызывает исключение")
     void logActionWithNullUserIdTest() {
         assertThatThrownBy(() -> auditService.logLogin(null, "admin"))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -82,10 +69,8 @@ class AuditServiceTests {
                 .hasMessage("Идентификатор пользователя не может быть null");
     }
 
-    /**
-     * Проверяет, что попытка записи аудита с пустым или null именем пользователя вызывает исключение.
-     */
     @Test
+    @DisplayName("Попытка записать аудит с пустым или null именем пользователя вызывает исключение")
     void logActionWithEmptyOrNullUsernameTest() {
         assertThatThrownBy(() -> auditService.logLogin(1L, ""))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -96,10 +81,8 @@ class AuditServiceTests {
                 .hasMessage("Имя пользователя не может быть null или пустым");
     }
 
-    /**
-     * Проверяет, что попытка записи аудита с пустым или null действием вызывает исключение.
-     */
     @Test
+    @DisplayName("Попытка записи аудита с пустым или null действием вызывает исключение")
     void logProductActionWithEmptyOrNullActionTest() {
         assertThatThrownBy(() -> auditService.logProductAction(1L, "admin", "",
                 "Детали", 1L))
@@ -112,10 +95,8 @@ class AuditServiceTests {
                 .hasMessage("Действие не может быть null или пустым");
     }
 
-    /**
-     * Проверяет, что получение всех записей аудита вызывает репозиторий.
-     */
     @Test
+    @DisplayName("Получение всех записей аудита возвращает данные из репозитория")
     void getAllAuditLogsTest() {
         List<AuditLog> expected = List.of(
                 new AuditLog(1L, "testuser", "ACTION", "User", 1L)
@@ -125,13 +106,11 @@ class AuditServiceTests {
         List<AuditLog> result = auditService.getAuditLogs();
 
         assertThat(result).isEqualTo(expected);
-        verify(auditRepository, times(1)).findAll();
+        verify(auditRepository).findAll();
     }
 
-    /**
-     * Проверяет, что получение записей аудита по пользователю вызывает репозиторий.
-     */
     @Test
+    @DisplayName("Получение записей аудита по пользователю возвращает данные из репозитория")
     void getUserAuditLogsWithValidUserIdTest() {
         Long userId = 1L;
         List<AuditLog> expected = List.of(
@@ -142,13 +121,11 @@ class AuditServiceTests {
         List<AuditLog> result = auditService.getUserAuditLogs(userId);
 
         assertThat(result).isEqualTo(expected);
-        verify(auditRepository, times(1)).findByUserId(userId);
+        verify(auditRepository).findByUserId(userId);
     }
 
-    /**
-     * Проверяет, что получение записей аудита с null userId вызывает исключение.
-     */
     @Test
+    @DisplayName("Попытка получить записи аудита с null ID пользователя вызывает исключение")
     void getUserAuditLogsWithNullUserIdTest() {
         assertThatThrownBy(() -> auditService.getUserAuditLogs(null))
                 .isInstanceOf(IllegalArgumentException.class)

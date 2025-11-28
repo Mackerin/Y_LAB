@@ -1,5 +1,6 @@
 package com.marketplace.domain.service;
 
+import com.marketplace.annotation.LogExecutionTime;
 import com.marketplace.application.port.in.AuditUseCase;
 import com.marketplace.application.port.out.AuditRepository;
 import com.marketplace.domain.model.AuditLog;
@@ -31,6 +32,7 @@ public class AuditService implements AuditUseCase {
      * @param username имя пользователя
      * @throws IllegalArgumentException если userId равен null или username пуст
      */
+    @LogExecutionTime
     @Override
     public void logLogin(Long userId, String username) {
         validateUserId(userId);
@@ -45,6 +47,7 @@ public class AuditService implements AuditUseCase {
      * @param username имя пользователя
      * @throws IllegalArgumentException если userId равен null или username пуст
      */
+    @LogExecutionTime
     @Override
     public void logLogout(Long userId, String username) {
         validateUserId(userId);
@@ -62,6 +65,7 @@ public class AuditService implements AuditUseCase {
      * @param productId      идентификатор товара
      * @throws IllegalArgumentException если любой из параметров недопустим
      */
+    @LogExecutionTime
     @Override
     public void logProductAction(Long userId, String username, String action, String productDetails, Long productId) {
         validateUserId(userId);
@@ -75,6 +79,7 @@ public class AuditService implements AuditUseCase {
      *
      * @return список всех записей аудита
      */
+    @LogExecutionTime
     @Override
     public List<AuditLog> getAuditLogs() {
         return auditRepository.findAll();
@@ -87,6 +92,7 @@ public class AuditService implements AuditUseCase {
      * @return список записей аудита пользователя
      * @throws IllegalArgumentException если userId равен null
      */
+    @LogExecutionTime
     @Override
     public List<AuditLog> getUserAuditLogs(Long userId) {
         validateUserId(userId);

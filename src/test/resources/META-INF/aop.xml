@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<aspectj>
+    <aspects>
+        <aspect name="com.marketplace.aspect.LoggingAspect"/>
+    </aspects>
+
+    <weaver options="-verbose -showWeaveInfo">
+        <include within="com.marketplace..*"/>
+        <include within="com.marketplace.domain.service..*"/>
+        <include within="com.marketplace.application.port.in..*"/>
+    </weaver>
+</aspectj>

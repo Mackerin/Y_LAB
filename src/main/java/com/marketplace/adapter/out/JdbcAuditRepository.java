@@ -3,6 +3,7 @@ package com.marketplace.adapter.out;
 import com.marketplace.application.port.out.AuditRepository;
 import com.marketplace.config.DatabaseConfig;
 import com.marketplace.domain.model.AuditLog;
+import com.marketplace.exceptions.DataAccessException;
 import com.marketplace.repository.rowmappers.AuditLogRowMapper;
 
 import java.sql.*;
@@ -35,33 +36,28 @@ public class JdbcAuditRepository implements AuditRepository {
      *
      * @param auditLog запись аудита для сохранения
      * @return сохранённая запись с присвоенным идентификатором
-     * @throws RuntimeException ошибка при взаимодействии с базой данных
+     * @throws DataAccessException ошибка при взаимодействии с базой данных
      */
     @Override
     public AuditLog save(AuditLog auditLog) {
         try (Connection conn = getConnection();
              PreparedStatement stmt = conn.prepareStatement(AUDIT_INSERT, Statement.RETURN_GENERATED_KEYS)) {
 
-            stmt.setLong(1, auditLog.getUserId());
-            stmt.setString(2, auditLog.getUsername());
-            stmt.setString(3, auditLog.getAction());
-            stmt.setString(4, auditLog.getEntityType());
-            stmt.setLong(5, auditLog.getEntityId());
-            stmt.setTimestamp(6, Timestamp.valueOf(auditLog.getTimestamp()));
+            setAuditLogParameters(stmt, auditLog);
 
             if (stmt.executeUpdate() == 0) {
-                throw new RuntimeException("Не удалось сохранить запись аудита");
+                throw new DataAccessException("Не удалось сохранить запись аудита");
             }
 
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     return auditLog.withId(keys.getLong(1));
                 } else {
-                    throw new RuntimeException("Не удалось получить ID записи аудита");
+                    throw new DataAccessException("Не удалось получить ID записи аудита");
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка сохранения аудита", e);
+            throw new DataAccessException("Ошибка сохранения аудита", e);
         }
     }
 
@@ -71,7 +67,7 @@ public class JdbcAuditRepository implements AuditRepository {
      *
      * @param userId идентификатор пользователя
      * @return список записей аудита, отсортированный по времени
-     * @throws RuntimeException ошибка при выполнении запроса
+     * @throws DataAccessException ошибка при выполнении запроса
      */
     @Override
     public List<AuditLog> findByUserId(Long userId) {
@@ -80,7 +76,7 @@ public class JdbcAuditRepository implements AuditRepository {
             stmt.setLong(1, userId);
             return mapToList(stmt.executeQuery(), rowMapper);
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка поиска аудита по user ID", e);
+            throw new DataAccessException("Ошибка поиска аудита по user ID", e);
         }
     }
 
@@ -90,7 +86,7 @@ public class JdbcAuditRepository implements AuditRepository {
      *
      * @param username имя пользователя
      * @return список записей аудита, отсортированный по времени
-     * @throws RuntimeException ошибка при выполнении запроса
+     * @throws DataAccessException ошибка при выполнении запроса
      */
     @Override
     public List<AuditLog> findByUsername(String username) {
@@ -99,7 +95,7 @@ public class JdbcAuditRepository implements AuditRepository {
             stmt.setString(1, username);
             return mapToList(stmt.executeQuery(), rowMapper);
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка поиска аудита по username", e);
+            throw new DataAccessException("Ошибка поиска аудита по username", e);
         }
     }
 
@@ -108,7 +104,7 @@ public class JdbcAuditRepository implements AuditRepository {
      * Для каждой записи выполняется JOIN с таблицей пользователей для получения имени.
      *
      * @return список всех записей аудита, отсортированный по ID
-     * @throws RuntimeException ошибка при выполнении запроса
+     * @throws DataAccessException ошибка при выполнении запроса
      */
     @Override
     public List<AuditLog> findAll() {
@@ -116,8 +112,24 @@ public class JdbcAuditRepository implements AuditRepository {
              PreparedStatement stmt = conn.prepareStatement(AUDIT_FIND_ALL)) {
             return mapToList(stmt.executeQuery(), rowMapper);
         } catch (SQLException e) {
-            throw new RuntimeException("Ошибка загрузки всех записей аудита", e);
+            throw new DataAccessException("Ошибка загрузки всех записей аудита", e);
         }
+    }
+
+    /**
+     * Устанавливает параметры PreparedStatement для операции вставки записи аудита.
+     *
+     * @param stmt     PreparedStatement
+     * @param auditLog запись аудита для сохранения
+     * @throws SQLException ошибка при установке параметров
+     */
+    private void setAuditLogParameters(PreparedStatement stmt, AuditLog auditLog) throws SQLException {
+        stmt.setLong(1, auditLog.getUserId());
+        stmt.setString(2, auditLog.getUsername());
+        stmt.setString(3, auditLog.getAction());
+        stmt.setString(4, auditLog.getEntityType());
+        stmt.setLong(5, auditLog.getEntityId());
+        stmt.setTimestamp(6, Timestamp.valueOf(auditLog.getTimestamp()));
     }
 
     /**
@@ -138,6 +150,7 @@ public class JdbcAuditRepository implements AuditRepository {
 
     /**
      * Получает подключение к БД. Переопределяется в интеграционных тестах.
+     *
      * @return активное соединение с базой данных
      * @throws SQLException ошибка при создании подключения
      */

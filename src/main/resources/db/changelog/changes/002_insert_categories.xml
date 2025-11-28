@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="insert-default-categories" author="dan_e">
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Электроника"/>
+            <column name="description" value="Электронные устройства"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Книги"/>
+            <column name="description" value="Книги и журналы"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Одежда"/>
+            <column name="description" value="Одежда и аксессуары"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Дом"/>
+            <column name="description" value="Товары для дома и сада"/>
+        </insert>
+        <insert tableName="categories" schemaName="entity">
+            <column name="name" value="Спорт"/>
+            <column name="description" value="Спортивное оборудование"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

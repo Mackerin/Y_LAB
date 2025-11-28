@@ -2,6 +2,7 @@ package com.marketplace.domain.service;
 
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -9,26 +10,18 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-/**
- * Unit-тесты для сервиса кэширования.
- * Проверяют корректность TTL, вытеснения записей и основных операций.
- */
+@DisplayName("Тесты для CacheService")
 class CacheServiceTests {
 
     private CacheService<String, String> cache;
 
-    /**
-     * Инициализирует кэш с TTL = 100 мс и максимальным размером = 2.
-     */
     @BeforeEach
     void setUp() {
         cache = new CacheService<>(100, 2);
     }
 
-    /**
-     * Проверяет, что значение сохраняется и извлекается из кэша.
-     */
     @Test
+    @DisplayName("Значение сохраняется и извлекается из кэша")
     void putValueTest() {
         cache.put("key1", "value1");
         Optional<String> result = cache.get("key1");
@@ -36,10 +29,8 @@ class CacheServiceTests {
         assertThat(result).hasValue("value1");
     }
 
-    /**
-     * Проверяет, что метод size() возвращает корректное количество записей.
-     */
     @Test
+    @DisplayName("Метод size() корректно отражает количество записей в кэше")
     void putMultipleValuesTest() {
         cache.put("key1", "value1");
         cache.put("key2", "value2");
@@ -50,11 +41,8 @@ class CacheServiceTests {
         assertThat(cache.size()).isEqualTo(1);
     }
 
-    /**
-     * Проверяет, что запись автоматически удаляется из кэша по истечении TTL.
-     * Используется Thread.sleep для имитации прошедшего времени.
-     */
     @Test
+    @DisplayName("Запись автоматически удаляется по истечении TTL")
     void ttlExpiresTest() throws InterruptedException {
         cache.put("key1", "value1", 50);
 
@@ -64,11 +52,8 @@ class CacheServiceTests {
         assertThat(result).isEmpty();
     }
 
-    /**
-     * Проверяет, что при превышении максимального размера кэша
-     * вытесняются записи с наименьшим оставшимся временем жизни.
-     */
     @Test
+    @DisplayName("При превышении максимального размера кэша вытесняются старые записи")
     void exceedMaxSizeTest() {
         cache.put("key1", "value1", 1000);
         cache.put("key2", "value2", 1000);
@@ -85,10 +70,8 @@ class CacheServiceTests {
         });
     }
 
-    /**
-     * Проверяет поведение кэша с максимальным размером 1.
-     */
     @Test
+    @DisplayName("Кэш с максимальным размером 1 корректно вытесняет предыдущую запись")
     void maxSizeIsOneTest() {
         CacheService<String, String> smallCache = new CacheService<>(1000, 1);
 
@@ -112,10 +95,8 @@ class CacheServiceTests {
         softly.assertAll();
     }
 
-    /**
-     * Проверяет, что удаление записи по ключу работает корректно.
-     */
     @Test
+    @DisplayName("Удаление записи по ключу работает корректно")
     void removeKeyTest() {
         cache.put("key1", "value1");
         cache.remove("key1");
@@ -124,10 +105,8 @@ class CacheServiceTests {
         assertThat(result).isEmpty();
     }
 
-    /**
-     * Проверяет, что метод clear() удаляет все записи из кэша.
-     */
     @Test
+    @DisplayName("Метод clear() удаляет все записи из кэша")
     void clearTest() {
         cache.put("key1", "value1");
         cache.put("key2", "value2");
@@ -136,10 +115,8 @@ class CacheServiceTests {
         assertThat(cache.size()).isZero();
     }
 
-    /**
-     * Проверяет, что истёкшие записи автоматически удаляются при вызове get().
-     */
     @Test
+    @DisplayName("Истёкшие записи автоматически удаляются при вызове get()")
     void getExpiredEntryTest() throws InterruptedException {
         cache.put("key1", "value1", 50);
         Thread.sleep(60);
@@ -162,10 +139,8 @@ class CacheServiceTests {
         });
     }
 
-    /**
-     * Проверяет комбинированный сценарий: истёкшие записи + превышение размера.
-     */
     @Test
+    @DisplayName("Комбинированный сценарий: истёкшие записи + превышение размера кэша")
     void expiredEntriesAndMaxSizeExceededTest() throws InterruptedException {
         cache.put("key1", "value1", 50);
         cache.put("key2", "value2", 1000);

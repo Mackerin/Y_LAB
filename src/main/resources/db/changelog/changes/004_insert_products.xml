@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="insert-sample-products" author="dan_e">
+        <sql>
+            INSERT INTO entity.products (name, description, brand, price, category_id, stock_quantity)
+            VALUES
+            ('Смартфон', 'Флагманский смартфон с 5G', 'TechBrand', 799.99,
+            (SELECT id FROM entity.categories WHERE name='Электроника'), 25);
+
+            INSERT INTO entity.products (name, description, brand, price, category_id, stock_quantity)
+            VALUES
+            ('Роман ''Война и мир''', 'Классическое издание', 'Издательство Литература', 599.00,
+            (SELECT id FROM entity.categories WHERE name='Книги'), 100);
+
+            INSERT INTO entity.products (name, description, brand, price, category_id, stock_quantity)
+            VALUES
+            ('Футболка', 'Хлопковая футболка', 'FashionCo', 999.00,
+            (SELECT id FROM entity.categories WHERE name='Одежда'), 50);
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

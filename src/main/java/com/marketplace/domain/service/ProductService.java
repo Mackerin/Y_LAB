@@ -1,5 +1,7 @@
 package com.marketplace.domain.service;
 
+import com.marketplace.annotation.Auditable;
+import com.marketplace.annotation.LogExecutionTime;
 import com.marketplace.application.port.in.ProductUseCase;
 import com.marketplace.application.port.out.ProductRepository;
 import com.marketplace.domain.model.Product;
@@ -12,9 +14,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static com.marketplace.constants.CacheConstants.*;
+import static com.marketplace.constants.CategoryConstants.AVAILABLE_CATEGORIES;
 import static com.marketplace.constants.MetricsConstants.*;
 import static com.marketplace.constants.RequestTypeConstants.*;
-import static com.marketplace.constants.CategoryConstants.AVAILABLE_CATEGORIES;
 import static com.marketplace.constants.ValidationMessagesConstants.*;
 
 /**
@@ -61,6 +63,8 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @Auditable(action = "ДОБАВЛЕНИЕ_ТОВАРА")
+    @LogExecutionTime
     @Override
     public Product addProduct(Product product) {
         long startTime = System.currentTimeMillis();
@@ -93,6 +97,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public Product getProductById(Long id) {
         long startTime = System.currentTimeMillis();
@@ -125,6 +130,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public List<Product> getAllProducts() {
         long startTime = System.currentTimeMillis();
@@ -136,6 +142,8 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @Auditable(action = "ОБНОВЛЕНИЕ_ТОВАРА")
+    @LogExecutionTime
     @Override
     public boolean updateProduct(Product product) {
         long startTime = System.currentTimeMillis();
@@ -169,6 +177,8 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @Auditable(action = "УДАЛЕНИЕ_ТОВАРА")
+    @LogExecutionTime
     @Override
     public boolean deleteProduct(Long id) {
         long startTime = System.currentTimeMillis();
@@ -198,6 +208,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public List<Product> searchProducts(String keyword) {
         long startTime = System.currentTimeMillis();
@@ -212,6 +223,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public List<Product> findByBrand(String brand) {
         long startTime = System.currentTimeMillis();
@@ -226,6 +238,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public List<Product> findByCategory(Category category) {
         long startTime = System.currentTimeMillis();
@@ -257,6 +270,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public List<Product> findByCategoryId(Long categoryId) {
         long startTime = System.currentTimeMillis();
@@ -270,6 +284,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public List<Product> findByPriceRange(BigDecimal minPrice, BigDecimal maxPrice) {
         long startTime = System.currentTimeMillis();
@@ -313,6 +328,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public int getTotalProducts() {
         return Math.toIntExact(productRepository.count());
@@ -321,6 +337,7 @@ public class ProductService implements ProductUseCase {
     /**
      * {@inheritDoc}
      */
+    @LogExecutionTime
     @Override
     public Map<String, Object> getSystemMetrics() {
         Map<String, Object> metrics = new LinkedHashMap<>();

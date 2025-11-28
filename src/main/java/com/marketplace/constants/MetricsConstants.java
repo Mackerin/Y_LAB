@@ -1,11 +1,18 @@
 package com.marketplace.constants;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.experimental.UtilityClass;
+
 /**
  * Константы для ключей системных метрик.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MetricsConstants {
 
-    // Ключи верхнего уровня
+    /**
+     * Ключи верхнего уровня.
+     */
     public static final String TOTAL_PRODUCTS = "totalProducts";
     public static final String TOTAL_REQUESTS = "totalRequests";
     public static final String SYSTEM_UPTIME = "systemUptime";
@@ -15,7 +22,9 @@ public final class MetricsConstants {
     public static final String REQUEST_COUNTS = "requestCounts";
     public static final String PERFORMANCE = "performance";
 
-    // Типы запросов
+    /**
+     * Константы типов запросов.
+     */
     public static final String SEARCH = "SEARCH";
     public static final String GET_BY_ID = "GET_BY_ID";
     public static final String GET_ALL = "GET_ALL";

@@ -1,8 +1,13 @@
 package com.marketplace.constants;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.experimental.UtilityClass;
+
 /**
  * Константы типов запросов.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RequestTypeConstants {
     public static final String SEARCH_REQ = "ПОИСК";
     public static final String GET_BY_ID_REQ = "ПОЛУЧЕНИЕ_ПО_ID";
