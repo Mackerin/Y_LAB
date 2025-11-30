@@ -1,6 +1,8 @@
 package com.marketplace.repository.rowmappers;
 
 import com.marketplace.domain.model.User;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,13 +10,13 @@ import java.sql.SQLException;
 /**
  * Утилита для маппинга {@link User} из {@link ResultSet}.
  */
-public class UserRowMapper {
-    public static final UserRowMapper INSTANCE = new UserRowMapper();
+@Component
+public class UserRowMapper implements RowMapper<User> {
 
     /**
-     * Возможен единственный экземпляр класса.
+     * Публичный конструктор для Spring DI.
      */
-    private UserRowMapper() {
+    public UserRowMapper() {
     }
 
     /**
@@ -25,6 +27,7 @@ public class UserRowMapper {
      * @return объект {@link User} с данными из ResultSet
      * @throws SQLException ошибка при чтении данных
      */
+    @Override
     public User mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new User(
                 rs.getLong("id"),

@@ -1,35 +1,44 @@
 package com.marketplace.adapter.out;
 
 import com.marketplace.application.port.out.UserRepository;
-import com.marketplace.config.DatabaseConfig;
 import com.marketplace.domain.model.User;
 import com.marketplace.exceptions.DataAccessException;
 import com.marketplace.exceptions.EntityNotFoundException;
 import com.marketplace.repository.rowmappers.UserRowMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.*;
-import java.util.ArrayList;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
 import static com.marketplace.constants.DbSchemaConstants.*;
 
 /**
- * JDBC-реализация репозитория для управления пользователями.
- * Выполняет операции CRUD с таблицей entity.users.
- * Подключение к БД через защищённый метод getConnection(),
- * что позволяет переопределять его в интеграционных тестах.
+ * Реализация репозитория пользователей на основе JDBC. Обеспечивает CRUD-операции над пользователями в базе данных.
+ * Использует {@link JdbcTemplate} для безопасного выполнения SQL-запросов и предотвращения SQL-инъекций.
  */
+@Repository
+@Transactional
 public class JdbcUserRepository implements UserRepository {
 
+    private final JdbcTemplate jdbcTemplate;
     private final UserRowMapper rowMapper;
 
     /**
-     * Создаёт репозиторий пользователей с указанным маппером.
+     * Конструктор репозитория пользователей с внедрением зависимостей через Spring.
      *
-     * @param rowMapper маппер для преобразования ResultSet в объекты {@link User}
+     * @param jdbcTemplate экземпляр {@link JdbcTemplate} для выполнения SQL-операций
+     * @param rowMapper    маппер для преобразования строк результата SQL-запроса в объекты {@link User}
      */
-    public JdbcUserRepository(UserRowMapper rowMapper) {
+    @Autowired
+    public JdbcUserRepository(JdbcTemplate jdbcTemplate, UserRowMapper rowMapper) {
+        this.jdbcTemplate = jdbcTemplate;
         this.rowMapper = rowMapper;
     }
 
@@ -37,213 +46,158 @@ public class JdbcUserRepository implements UserRepository {
      * Находит пользователя по его идентификатору.
      *
      * @param id идентификатор пользователя
-     * @return Optional с пользователем, если найден, и пустой - если нет
-     * @throws DataAccessException ошибка выполнения SQL-запроса
+     * @return {@link Optional} с пользователем, если он найден и пустой, если нет
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public Optional<User> findById(Long id) {
-        return executeForObject(USER_FIND_BY_ID, id);
+        try {
+            List<User> users = jdbcTemplate.query(USER_FIND_BY_ID, rowMapper, id);
+            return users.isEmpty() ? Optional.empty() : Optional.of(users.get(0));
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска пользователя по ID", e);
+        }
     }
 
     /**
      * Находит пользователя по имени.
      *
      * @param username имя пользователя
-     * @return Optional с пользователем, если найден, и пустой - если нет
-     * @throws DataAccessException ошибка выполнения SQL-запроса
+     * @return {@link Optional} с пользователем, если он найден и пустой, если нет
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public Optional<User> findByUsername(String username) {
-        return executeForObject(USER_FIND_BY_USERNAME, username);
+        try {
+            List<User> users = jdbcTemplate.query(USER_FIND_BY_USERNAME, rowMapper, username);
+            return users.isEmpty() ? Optional.empty() : Optional.of(users.get(0));
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска пользователя по имени", e);
+        }
     }
 
     /**
-     * Получает всех пользователей из базы данных.
+     * Возвращает всех пользователей из базы данных.
      *
-     * @return список всех пользователей
-     * @throws DataAccessException ошибка выполнения SQL-запроса
+     * @return список всех пользователей и пустой, если таблица пуста
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<User> findAll() {
-        return executeQuery(USER_FIND_ALL);
+        try {
+            return jdbcTemplate.query(USER_FIND_ALL, rowMapper);
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка загрузки всех пользователей", e);
+        }
     }
 
     /**
-     * Возвращает общее количество пользователей в системе.
+     * Возвращает общее количество пользователей в базе данных.
      *
-     * @return количество записей в таблице entity.users
-     * @throws DataAccessException ошибка выполнения SQL-запроса
+     * @return число пользователей
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public long count() {
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(USER_COUNT);
-             ResultSet rs = stmt.executeQuery()) {
-            return rs.next() ? rs.getLong(1) : 0L;
-        } catch (SQLException e) {
+        try {
+            Long count = jdbcTemplate.queryForObject(USER_COUNT, Long.class);
+            return count != null ? count : 0L;
+        } catch (Exception e) {
             throw new DataAccessException("Ошибка подсчёта пользователей", e);
         }
     }
 
     /**
-     * Сохраняет пользователя в базу данных. Если у пользователя отсутствует ID - выполняется вставка.
-     * В противном случае - обновление существующей записи.
+     * Сохраняет пользователя в базу данных. Если у пользователя нет ID - выполняет вставку, если ID есть, то обновляет
+     * существующую запись.
      *
-     * @param user пользователь для сохранения
-     * @return сохранённый пользователь
-     * @throws DataAccessException ошибка подключения или выполнения SQL-запроса
+     * @param user пользователь для сохранения (может быть новым или существующим)
+     * @return сохранённый пользователь с присвоенным ID (если был новый)
+     * @throws DataAccessException если произошла ошибка при взаимодействии с БД
      */
     @Override
     public User save(User user) {
-        try (Connection conn = getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                User saved = (user.getId() == null) ? insert(conn, user) : update(conn, user);
-                conn.commit();
-                return saved;
-            } catch (SQLException e) {
-                conn.rollback();
-                throw new DataAccessException("Ошибка сохранения пользователя", e);
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("Ошибка подключения к БД", e);
+        if (user.getId() == null) {
+            return insert(user);
+        } else {
+            return update(user);
         }
     }
 
     /**
-     * Вставляет нового пользователя в базу данных. ID генерируется автоматически с помощью sequence.
+     * Вставляет нового пользователя в таблицу.
      *
-     * @param conn соединение с БД
-     * @param user пользователь для вставки
+     * @param user пользователь без ID
      * @return сохранённый пользователь с присвоенным ID
-     * @throws SQLException ошибка выполнения SQL-запроса
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
-    private User insert(Connection conn, User user) throws SQLException {
-        try (PreparedStatement stmt = conn.prepareStatement(USER_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-            setUserParameters(stmt, user);
+    private User insert(User user) {
+        try {
+            KeyHolder keyHolder = new GeneratedKeyHolder();
 
-            if (stmt.executeUpdate() == 0) {
-                throw new SQLException("Пользователь не вставлен");
-            }
-
-            try (ResultSet keys = stmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    return new User(
-                            keys.getLong(1),
-                            user.getUsername(),
-                            user.getPassword(),
-                            user.getRole(),
-                            user.isActive()
-                    );
-                } else {
-                    throw new SQLException("ID не сгенерирован");
+            jdbcTemplate.update(connection -> {
+                try {
+                    PreparedStatement ps = connection.prepareStatement(USER_INSERT, new String[]{"id"});
+                    setUserParameters(ps, user);
+                    return ps;
+                } catch (SQLException e) {
+                    throw new DataAccessException("Ошибка подготовки SQL запроса", e);
                 }
+            }, keyHolder);
+
+            Number key = keyHolder.getKey();
+            if (key != null) {
+                return new User(key.longValue(), user.getUsername(), user.getPassword(), user.getRole(), user.isActive());
             }
+            throw new DataAccessException("Не удалось получить ID пользователя");
+
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка вставки пользователя", e);
         }
     }
 
     /**
-     * Обновляет существующего пользователя в базе данных.
+     * Обновляет существующего пользователя по его ID. Выбрасывает {@link EntityNotFoundException}, если пользователь не
+     * найден.
      *
-     * @param conn соединение с БД
-     * @param user пользователь с установленным ID и новыми данными
+     * @param user пользователь с установленным ID
      * @return обновлённый пользователь
-     * @throws SQLException            ошибка выполнения SQL-запроса
-     * @throws EntityNotFoundException ошибка если пользователь не найден
+     * @throws EntityNotFoundException если пользователь с таким ID не существует
+     * @throws DataAccessException     если произошла ошибка при выполнении запроса
      */
-    private User update(Connection conn, User user) throws SQLException {
-        try (PreparedStatement stmt = conn.prepareStatement(USER_UPDATE)) {
-            setUserParameters(stmt, user);
-            stmt.setLong(5, user.getId());
+    private User update(User user) {
+        try {
+            int updated = jdbcTemplate.update(USER_UPDATE,
+                    user.getUsername(),
+                    user.getPassword(),
+                    user.getRole(),
+                    user.isActive(),
+                    user.getId()
+            );
 
-            if (stmt.executeUpdate() == 0) {
+            if (updated == 0) {
                 throw new EntityNotFoundException("Пользователь не найден для обновления");
             }
             return new User(user.getId(), user.getUsername(), user.getPassword(), user.getRole(), user.isActive());
+
+        } catch (EntityNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка обновления пользователя", e);
         }
     }
 
     /**
-     * Устанавливает общие параметры пользователя в PreparedStatement.
+     * Устанавливает параметры PreparedStatement для вставки пользователя.
      *
-     * @param stmt PreparedStatement
-     * @param user пользователь, чьи данные нужно установить
-     * @throws SQLException ошибка при установке параметров
+     * @param ps   PreparedStatement, который нужно заполнить
+     * @param user пользователь, данные которого нужно установить
+     * @throws SQLException если возникла ошибка SQL
      */
-    private void setUserParameters(PreparedStatement stmt, User user) throws SQLException {
-        stmt.setString(1, user.getUsername());
-        stmt.setString(2, user.getPassword());
-        stmt.setString(3, user.getRole());
-        stmt.setBoolean(4, user.isActive());
-    }
-
-    /**
-     * Вспомогательный метод для выполнения SQL-запросов, возвращающих один объект.
-     *
-     * @param sql   SQL-запрос с параметром
-     * @param param значение параметра
-     * @return Optional с объектом или пустой
-     * @throws DataAccessException ошибка выполнения запроса
-     */
-    private Optional<User> executeForObject(String sql, Object param) {
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setObject(1, param);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                return Optional.of(rowMapper.mapRow(rs, 1));
-            }
-            return Optional.empty();
-        } catch (SQLException e) {
-            throw new DataAccessException("Ошибка выполнения запроса", e);
-        }
-    }
-
-    /**
-     * Вспомогательный метод для выполнения SQL-запросов, возвращающих список объектов.
-     *
-     * @param sql    SQL-запрос
-     * @param params параметры для подстановки в запрос
-     * @return список объектов {@link User}
-     * @throws DataAccessException ошибка выполнения запроса
-     */
-    private List<User> executeQuery(String sql, Object... params) {
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) {
-                stmt.setObject(i + 1, params[i]);
-            }
-            ResultSet rs = stmt.executeQuery();
-            return mapToList(rs, rowMapper);
-        } catch (SQLException e) {
-            throw new DataAccessException("Ошибка выполнения запроса", e);
-        }
-    }
-
-    /**
-     * Преобразует {@link ResultSet} в список объектов {@link User}.
-     *
-     * @param rs     результат выполнения SQL-запроса
-     * @param mapper маппер для преобразования строк
-     * @return список пользователей
-     * @throws SQLException ошибка чтения из ResultSet
-     */
-    private List<User> mapToList(ResultSet rs, UserRowMapper mapper) throws SQLException {
-        List<User> list = new ArrayList<>();
-        int rowNum = 0;
-        while (rs.next()) {
-            list.add(mapper.mapRow(rs, ++rowNum));
-        }
-        return list;
-    }
-
-    /**
-     * Получает подключение к БД. Может быть переопределён в интеграционных тестах.
-     *
-     * @return активное соединение с базой данных
-     * @throws SQLException при ошибке создания подключения
-     */
-    protected Connection getConnection() throws SQLException {
-        return new DatabaseConfig().getConnection();
+    private void setUserParameters(PreparedStatement ps, User user) throws SQLException {
+        ps.setString(1, user.getUsername());
+        ps.setString(2, user.getPassword());
+        ps.setString(3, user.getRole());
+        ps.setBoolean(4, user.isActive());
     }
 }

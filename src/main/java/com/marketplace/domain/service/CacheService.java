@@ -1,23 +1,51 @@
 package com.marketplace.domain.service;
 
-import java.util.*;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+import java.util.Comparator;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Сервис кэширования с поддержкой TTL и политикой вытеснения на основе срока жизни.
- * Обеспечивает хранение часто запрашиваемых данных в памяти с автоматической очисткой устаревших записей.
+ * Сервис кэширования с поддержкой TTL и политикой вытеснения на основе срока жизни. Обеспечивает хранение часто
+ * запрашиваемых данных в памяти с автоматической очисткой устаревших записей.
  *
  * @param <K> тип ключа кэша
  * @param <V> тип значения кэша
  */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class CacheService<K, V> {
     private final Map<K, CacheEntry<V>> cache = new ConcurrentHashMap<>();
     private final long defaultTtl;
     private final int maxSize;
 
     /**
-     * Внутренний класс для хранения записей кэша.
-     * Содержит значение и временную метку истечения срока действия.
+     * Конструктор по умолчанию для создания бинов через Spring. Использует значения по умолчанию, которые будут
+     * переопределены в @Bean методах.
+     */
+    public CacheService() {
+        this.defaultTtl = 60000;
+        this.maxSize = 100;
+    }
+
+    /**
+     * Конструктор CacheService с указанным временем жизни и максимальным размером. Используется в @Bean методах
+     * конфигурации.
+     *
+     * @param defaultTtl время жизни записи по умолчанию в миллисекундах
+     * @param maxSize    максимальное количество записей в кэше
+     */
+    public CacheService(long defaultTtl, int maxSize) {
+        this.defaultTtl = defaultTtl;
+        this.maxSize = maxSize;
+    }
+
+    /**
+     * Внутренний класс для хранения записей кэша. Содержит значение и временную метку истечения срока действия.
      *
      * @param <V> тип значения записи кэша
      */
@@ -53,17 +81,6 @@ public class CacheService<K, V> {
         public long getTimestamp() {
             return timestamp;
         }
-    }
-
-    /**
-     * Конструктор CacheService с указанным временем жизни и максимальным размером.
-     *
-     * @param defaultTtl время жизни записи по умолчанию в миллисекундах
-     * @param maxSize    максимальное количество записей в кэше
-     */
-    public CacheService(long defaultTtl, int maxSize) {
-        this.defaultTtl = defaultTtl;
-        this.maxSize = maxSize;
     }
 
     /**

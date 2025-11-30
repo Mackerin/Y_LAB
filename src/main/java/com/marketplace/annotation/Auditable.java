@@ -7,8 +7,8 @@ import java.lang.annotation.Target;
 
 /**
  * Аннотация для пометки методов, действия в которых должны быть зафиксированы в журнале аудита. Применяется к публичным
- * методам сервисов. Аспект {@link com.marketplace.aspect.LoggingAspect} перехватывает такие методы и автоматически
- * записывает событие через {@link com.marketplace.application.port.in.AuditUseCase}.
+ * методам сервисов. Аспекты перехватывают такие методы и автоматически записывают событие через
+ * {@link com.marketplace.application.port.in.AuditUseCase}.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

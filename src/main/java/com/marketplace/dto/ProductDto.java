@@ -2,32 +2,43 @@ package com.marketplace.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.validation.constraints.*;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 
+import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 /**
- * DTO для передачи данных о товаре. Используется для запросов на создание и обновление товаров, а также для ответов.
+ * DTO для передачи данных о товаре. Используется для всех запросов (кроме создания), а также для ответов.
  */
+@ApiModel(description = "Модель товара для передачи данных клиенту")
 public class ProductDto {
-
+    @ApiModelProperty(value = "Уникальный идентификатор товара", example = "1", required = false)
     private Long id;
 
+    @ApiModelProperty(value = "Название товара", example = "Смартфон Apple", required = true)
     @NotBlank(message = "Название товара не может быть пустым")
     private String name;
-
+    @ApiModelProperty(value = "Описание товара", example = "Производительный смартфон с камерой 50 Мп", required = false)
     private String description;
 
+    @ApiModelProperty(value = "Цена товара", example = "29999.99", required = true)
     @NotNull(message = "Цена товара обязательна")
     @DecimalMin(value = "0.0", inclusive = true, message = "Цена не может быть отрицательной")
     private BigDecimal price;
 
+    @ApiModelProperty(value = "Бренд товара", example = "Samsung", required = true)
     @NotBlank(message = "Бренд не может быть пустым")
     private String brand;
 
+    @ApiModelProperty(value = "Идентификатор категории", example = "1", required = true)
     @NotNull(message = "Идентификатор категории обязателен")
     private Long categoryId;
 
+    @ApiModelProperty(value = "Количество на складе", example = "50", required = true)
     @NotNull(message = "Количество на складе обязательно")
     @Min(value = 0, message = "Количество на складе не может быть отрицательным")
     private Integer stockQuantity;

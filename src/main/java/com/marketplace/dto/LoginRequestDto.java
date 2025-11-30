@@ -1,15 +1,21 @@
 package com.marketplace.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
+
+import javax.validation.constraints.NotBlank;
 
 /**
  * DTO для передачи учётных данных при входе пользователя в систему. Используется в запросе к эндпоинту аутентификации.
  */
+@ApiModel(description = "Запрос на аутентификацию пользователя")
 public class LoginRequestDto {
 
+    @ApiModelProperty(value = "Имя пользователя", example = "admin", required = true)
     @NotBlank(message = "Имя пользователя не может быть пустым")
     private String username;
 
+    @ApiModelProperty(value = "Пароль", example = "adminPass", required = true)
     @NotBlank(message = "Пароль не может быть пустым")
     private String password;
 

@@ -3,16 +3,13 @@ package com.marketplace.mapper;
 import com.marketplace.domain.model.User;
 import com.marketplace.dto.UserDto;
 import org.mapstruct.Mapper;
-import org.mapstruct.factory.Mappers;
 
 /**
  * Маппер для преобразования между DTO и доменной моделью пользователя. Используется при возврате информации о
  * пользователе в HTTP-ответах.
  */
-@Mapper
+@Mapper(componentModel = "spring")
 public interface UserMapper {
-
-    UserMapper INSTANCE = Mappers.getMapper(UserMapper.class);
 
     /**
      * Преобразует доменную модель пользователя в DTO. Применяется при сериализации данных пользователя для отправки

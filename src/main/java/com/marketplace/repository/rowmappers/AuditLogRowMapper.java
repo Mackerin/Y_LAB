@@ -1,6 +1,8 @@
 package com.marketplace.repository.rowmappers;
 
 import com.marketplace.domain.model.AuditLog;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -9,14 +11,13 @@ import java.time.LocalDateTime;
 /**
  * Утилита для маппинга {@link AuditLog} из {@link ResultSet}.
  */
-public class AuditLogRowMapper {
-
-    public static final AuditLogRowMapper INSTANCE = new AuditLogRowMapper();
+@Component
+public class AuditLogRowMapper implements RowMapper<AuditLog> {
 
     /**
-     * Возможен единственный экземпляр класса.
+     * Публичный конструктор для Spring DI.
      */
-    private AuditLogRowMapper() {
+    public AuditLogRowMapper() {
     }
 
     /**
@@ -27,6 +28,7 @@ public class AuditLogRowMapper {
      * @return объект {@link AuditLog} с данными из ResultSet
      * @throws SQLException ошибка при чтении данных из ResultSet
      */
+    @Override
     public AuditLog mapRow(ResultSet rs, int rowNum) throws SQLException {
         Long id = rs.getLong("id");
         Long userId = rs.getLong("user_id");

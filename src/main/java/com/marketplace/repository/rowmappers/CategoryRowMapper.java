@@ -1,6 +1,8 @@
 package com.marketplace.repository.rowmappers;
 
 import com.marketplace.domain.model.Category;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,14 +10,13 @@ import java.sql.SQLException;
 /**
  * Утилита для маппинга {@link Category} из {@link ResultSet}.
  */
-public class CategoryRowMapper {
-
-    public static final CategoryRowMapper INSTANCE = new CategoryRowMapper();
+@Component
+public class CategoryRowMapper implements RowMapper<Category> {
 
     /**
-     * Возможен единственный экземпляр класса.
+     * Публичный конструктор для Spring DI.
      */
-    private CategoryRowMapper() {
+    public CategoryRowMapper() {
     }
 
     /**
@@ -26,6 +27,7 @@ public class CategoryRowMapper {
      * @return объект {@link Category} с данными из ResultSet
      * @throws SQLException ошибка при чтении данных
      */
+    @Override
     public Category mapRow(ResultSet rs, int rowNum) throws SQLException {
         Category category = new Category();
         category.setId(rs.getLong("category_id"));

@@ -8,8 +8,10 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.sql.*;
+import javax.sql.DataSource;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,7 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Интеграционные тесты для JdbcAuditRepository")
 class JdbcAuditRepositoryTests extends BaseIntegrationTest {
 
+    @Autowired
+    private DataSource dataSource;
+
     private JdbcAuditRepository auditRepository;
+    private JdbcTemplate jdbcTemplate;
 
     private static final AuditLog ADMIN_LOGIN_LOG =
             new AuditLog(1L, "admin", "LOGIN", "User", 1L);
@@ -32,19 +38,16 @@ class JdbcAuditRepositoryTests extends BaseIntegrationTest {
             new AuditLog(1L, "admin", "ACTION", "User", 1L);
 
     @BeforeEach
-    void setUp() throws SQLException {
-        try (Connection conn = getTestConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("DELETE FROM service.audit_log");
-            stmt.execute("ALTER SEQUENCE service.audit_seq RESTART WITH 1");
-        }
+    void setUp() {
+        jdbcTemplate = createJdbcTemplate(dataSource);
 
-        auditRepository = new JdbcAuditRepository(AuditLogRowMapper.INSTANCE) {
-            @Override
-            protected Connection getConnection() throws SQLException {
-                return getTestConnection();
-            }
-        };
+        jdbcTemplate.execute("DELETE FROM service.audit_log");
+        jdbcTemplate.execute("ALTER SEQUENCE service.audit_seq RESTART WITH 1");
+
+        restoreTestUsers(jdbcTemplate);
+
+        AuditLogRowMapper auditMapper = new AuditLogRowMapper();
+        auditRepository = new JdbcAuditRepository(jdbcTemplate, auditMapper);
     }
 
     @Test
@@ -74,8 +77,7 @@ class JdbcAuditRepositoryTests extends BaseIntegrationTest {
 
         SoftAssertions softly = new SoftAssertions();
         softly.assertThat(logs).as("logs list").hasSize(2);
-        softly.assertThat(logs.get(0).getAction()).as("Первое действие").
-                isEqualTo("CREATE_PRODUCT");
+        softly.assertThat(logs.get(0).getAction()).as("Первое действие").isEqualTo("CREATE_PRODUCT");
         softly.assertThat(logs.get(1).getAction()).as("Второе действие").isEqualTo("LOGIN");
         softly.assertAll();
     }
@@ -133,13 +135,11 @@ class JdbcAuditRepositoryTests extends BaseIntegrationTest {
 
     @Test
     @DisplayName("Метод findByUsername возвращает имя из таблицы entity.users")
-    void useUsernameFromUsersTableTest() throws SQLException {
-        try (Connection conn = getTestConnection();
-             PreparedStatement stmt = conn.prepareStatement(
-                     "INSERT INTO service.audit_log (user_id, username, action, entity_type, entity_id, timestamp) " +
-                             "VALUES (1, 'audit_admin', 'TEST', 'User', 1, CURRENT_TIMESTAMP)")) {
-            stmt.execute();
-        }
+    void useUsernameFromUsersTableTest() {
+        jdbcTemplate.update(
+                "INSERT INTO service.audit_log (user_id, username, action, entity_type, entity_id, timestamp) " +
+                        "VALUES (1, 'audit_admin', 'TEST', 'User', 1, CURRENT_TIMESTAMP)"
+        );
 
         List<AuditLog> logs = auditRepository.findByUsername("admin");
         assertThat(logs).isNotEmpty();

@@ -4,16 +4,17 @@ import com.marketplace.adapter.out.JdbcProductRepository;
 import com.marketplace.domain.model.Category;
 import com.marketplace.domain.model.Product;
 import com.marketplace.integration.BaseIntegrationTest;
+import com.marketplace.repository.rowmappers.CategoryRowMapper;
 import com.marketplace.repository.rowmappers.ProductRowMapper;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,24 +24,40 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 @DisplayName("Интеграционные тесты для JdbcProductRepository")
 class JdbcProductRepositoryTests extends BaseIntegrationTest {
 
+    @Autowired
+    private DataSource dataSource;
+
     private JdbcProductRepository productRepository;
+    private JdbcTemplate jdbcTemplate;
+
     private static final Category ELECTRONICS_CATEGORY = new Category(1L, "Электроника", "...");
     private static final Category BOOKS_CATEGORY = new Category(2L, "Книги", "...");
 
     @BeforeEach
-    void setUp() throws SQLException {
-        try (Connection conn = getTestConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("DELETE FROM entity.products");
-            stmt.execute("ALTER SEQUENCE entity.product_seq RESTART WITH 1");
-        }
+    void setUp() {
+        jdbcTemplate = createJdbcTemplate(dataSource);
 
-        productRepository = new JdbcProductRepository(ProductRowMapper.INSTANCE) {
-            @Override
-            protected Connection getConnection() throws SQLException {
-                return getTestConnection();
-            }
-        };
+        jdbcTemplate.execute("DELETE FROM entity.products");
+        jdbcTemplate.execute("ALTER SEQUENCE entity.product_seq RESTART WITH 1");
+
+        restoreTestCategories();
+
+        CategoryRowMapper categoryMapper = new CategoryRowMapper();
+        ProductRowMapper productMapper = new ProductRowMapper(categoryMapper);
+
+        productRepository = new JdbcProductRepository(jdbcTemplate, productMapper);
+    }
+
+    private void restoreTestCategories() {
+        jdbcTemplate.update("""
+                INSERT INTO entity.categories (id, name, description) 
+                VALUES 
+                (1, 'Электроника', 'Электронные устройства'),
+                (2, 'Книги', 'Книги и литература')
+                ON CONFLICT (id) DO UPDATE SET
+                    name = EXCLUDED.name,
+                    description = EXCLUDED.description
+                """);
     }
 
     @Test
@@ -130,8 +147,8 @@ class JdbcProductRepositoryTests extends BaseIntegrationTest {
         softly.assertThat(booksResult.get(0).getName()).as("Название книги").isEqualTo("Z-книга");
 
         softly.assertThat(electronicsResult).as("Товары в категории 'Электроника'").hasSize(1);
-        softly.assertThat(electronicsResult.get(0).getName()).as("Название телефона").
-                isEqualTo("A-телефон");
+        softly.assertThat(electronicsResult.get(0).getName()).as("Название телефона").isEqualTo(
+                "A-телефон");
         softly.assertAll();
     }
 
