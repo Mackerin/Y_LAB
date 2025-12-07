@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="5da924ed-1515-4f4f-bf8e-88858c0f4cd6" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/.idea/compiler.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/encodings.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/jarRepositories.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/uiDesigner.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-audit-starter/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-audit-starter/pom.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-audit-starter/src/main/java/com/marketplace/audit/annotation/EnableMarketplaceAudit.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-audit-starter/src/main/java/com/marketplace/audit/configuration/AuditAspectConfiguration.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-domain/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-domain/pom.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-logging-starter/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-logging-starter/pom.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-logging-starter/src/main/java/com/marketplace/logging/autoconfigure/LoggingAutoConfiguration.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/marketplace-logging-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/product-catalog-service/pom.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/ProductCatalogServiceApplication.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/starterTests/AuditStarterTests.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/starterTests/LoggingStarterTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/aspectjweaver-1.9.22.jar" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/aspectjweaver-1.9.22.jar" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/adapter/out/JdbcAuditRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/adapter/out/JdbcAuditRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/adapter/out/JdbcProductRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/adapter/out/JdbcProductRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/adapter/out/JdbcUserRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/adapter/out/JdbcUserRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/annotation/Auditable.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-audit-starter/src/main/java/com/marketplace/audit/annotation/Auditable.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/annotation/LogExecutionTime.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-logging-starter/src/main/java/com/marketplace/logging/annotation/LogExecutionTime.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/application/port/in/AuditUseCase.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/application/port/in/AuditUseCase.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/application/port/in/ProductUseCase.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/application/port/in/ProductUseCase.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/application/port/in/UserUseCase.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/application/port/in/UserUseCase.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/application/port/out/AuditRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/application/port/out/AuditRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/application/port/out/ProductRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/application/port/out/ProductRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/application/port/out/UserRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/application/port/out/UserRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/aspect/AuditAspect.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-audit-starter/src/main/java/com/marketplace/audit/aspect/AuditAspect.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/aspect/LoggingAspect.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-logging-starter/src/main/java/com/marketplace/logging/aspect/LoggingAspect.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/AppConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/CacheConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/config/CacheConfig.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/DataSourceConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/LiquibaseConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/SchemaInitializer.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/SwaggerConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/WebAppInitializer.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/WebConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/config/YamlPropertySourceFactory.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/constants/CategoryConstants.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/constants/CategoryConstants.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/constants/DbSchemaConstants.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/constants/DbSchemaConstants.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/constants/MetricsConstants.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/constants/MetricsConstants.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/constants/RequestTypeConstants.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/constants/RequestTypeConstants.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/constants/UserConstants.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/constants/UserConstants.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/constants/ValidationMessagesConstants.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/constants/ValidationMessagesConstants.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/controller/AuditController.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/controller/AuditController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/controller/AuthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/controller/AuthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/controller/GlobalExceptionHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/controller/GlobalExceptionHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/controller/MetricsController.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/controller/MetricsController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/controller/ProductController.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/controller/ProductController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/model/AuditLog.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/domain/model/AuditLog.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/model/Category.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/domain/model/Category.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/model/Product.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/domain/model/Product.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/model/User.java" beforeDir="false" afterPath="$PROJECT_DIR$/marketplace-domain/src/main/java/com/marketplace/domain/model/User.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/service/AuditService.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/service/AuditService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/service/CacheService.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/service/CacheService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/service/ProductService.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/service/ProductService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/domain/service/UserService.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/service/UserService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/dto/AuditLogDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/dto/AuditLogDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/dto/CreateProductRequestDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/dto/CreateProductRequestDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/dto/LoginRequestDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/dto/LoginRequestDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/dto/ProductDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/dto/ProductDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/dto/UserDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/dto/UserDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/exceptions/AuthenticationException.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/exceptions/AuthenticationException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/exceptions/DataAccessException.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/exceptions/DataAccessException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/exceptions/EntityNotFoundException.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/exceptions/EntityNotFoundException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/exceptions/ValidationException.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/exceptions/ValidationException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/mapper/AuditLogMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/mapper/AuditLogMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/mapper/CreateProductMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/mapper/CreateProductMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/mapper/ProductMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/mapper/ProductMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/mapper/UserMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/mapper/UserMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/repository/rowmappers/AuditLogRowMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/repository/rowmappers/AuditLogRowMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/repository/rowmappers/CategoryRowMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/repository/rowmappers/CategoryRowMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/repository/rowmappers/ProductRowMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/repository/rowmappers/ProductRowMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/marketplace/repository/rowmappers/UserRowMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/java/com/marketplace/repository/rowmappers/UserRowMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/resources/application.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/db/changelog/changes/001_create_schemas_and_tables.xml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/resources/db/changelog/changes/001_create_schemas_and_tables.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/db/changelog/changes/002_insert_categories.xml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/resources/db/changelog/changes/002_insert_categories.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/db/changelog/changes/003_insert_users.xml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/resources/db/changelog/changes/003_insert_users.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/db/changelog/changes/004_insert_products.xml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/resources/db/changelog/changes/004_insert_products.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/db/changelog/db.changelog-master.xml" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/main/resources/db/changelog/db.changelog-master.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/controller/AuditControllerTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/controller/AuditControllerTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/controller/AuthControllerTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/controller/AuthControllerTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/controller/MetricsControllerTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/controller/MetricsControllerTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/controller/ProductControllerTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/controller/ProductControllerTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/domain/service/AuditServiceTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/service/AuditServiceTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/domain/service/CacheServiceTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/service/CacheServiceTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/domain/service/ProductServiceTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/service/ProductServiceTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/domain/service/UserServiceTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/service/UserServiceTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/integration/BaseIntegrationTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/BaseIntegrationTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/integration/jdbcRepositoryTests/JdbcAuditRepositoryTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/jdbcRepositoryTests/JdbcAuditRepositoryTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/integration/jdbcRepositoryTests/JdbcProductRepositoryTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/jdbcRepositoryTests/JdbcProductRepositoryTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/com/marketplace/integration/jdbcRepositoryTests/JdbcUserRepositoryTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/jdbcRepositoryTests/JdbcUserRepositoryTests.java" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Class" />
+      </list>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="MarkdownSettingsMigration">
+    <option name="stateVersion" value="1" />
+  </component>
+  <component name="MavenImportPreferences">
+    <option name="generalSettings">
+      <MavenGeneralSettings>
+        <option name="useMavenConfig" value="true" />
+      </MavenGeneralSettings>
+    </option>
+  </component>
+  <component name="ProjectId" id="36NPZnlrZH0BpzzQomq9UBblUOj" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;jdk.selected.JAVA_MODULE&quot;: &quot;corretto-17&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/dan_e/work/Y_LAB/HomeWork5&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;Modules&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;
+  }
+}</component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\dan_e\work\Y_LAB\HomeWork5Test" />
+    </key>
+  </component>
+  <component name="RunManager" selected="JUnit.All in product-catalog-service">
+    <configuration name="ProductCatalogServiceApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="com.marketplace.ProductCatalogServiceApplication" />
+      <module name="product-catalog-service" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.marketplace.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="All in product-catalog-service" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="product-catalog-service" />
+      <option name="PACKAGE_NAME" value="" />
+      <option name="TEST_OBJECT" value="package" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="LoggingStarterTests" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="product-catalog-service" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.marketplace.integration.starterTests.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <option name="PACKAGE_NAME" value="com.marketplace.integration.starterTests" />
+      <option name="MAIN_CLASS_NAME" value="com.marketplace.integration.starterTests.LoggingStarterTests" />
+      <option name="TEST_OBJECT" value="class" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="java in product-catalog-service" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="product-catalog-service" />
+      <option name="TEST_OBJECT" value="directory" />
+      <dir value="$PROJECT_DIR$/product-catalog-service/src/test/java" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="starterTests in product-catalog-service" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="product-catalog-service" />
+      <option name="TEST_OBJECT" value="directory" />
+      <dir value="$PROJECT_DIR$/product-catalog-service/src/test/java/com/marketplace/integration/starterTests" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration default="true" type="JetRunConfigurationType">
+      <module name="HomeWork5Test" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration default="true" type="KotlinStandaloneScriptRunConfigurationType">
+      <module name="HomeWork5Test" />
+      <option name="filePath" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="JUnit.All in product-catalog-service" />
+        <item itemvalue="Application.ProductCatalogServiceApplication" />
+        <item itemvalue="JUnit.java in product-catalog-service" />
+        <item itemvalue="JUnit.LoggingStarterTests" />
+        <item itemvalue="JUnit.starterTests in product-catalog-service" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="5da924ed-1515-4f4f-bf8e-88858c0f4cd6" name="Changes" comment="" />
+      <created>1764844113917</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1764844113917</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+</project>

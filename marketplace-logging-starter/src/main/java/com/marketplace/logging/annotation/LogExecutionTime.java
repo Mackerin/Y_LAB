@@ -1,0 +1,15 @@
+package com.marketplace.logging.annotation;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/**
+ * Аннотация для автоматического замера времени выполнения метода. При применении аспектов записывает в лог имя метода и
+ * продолжительность его выполнения в миллисекундах.
+ */
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+public @interface LogExecutionTime {
+}
