@@ -10,32 +10,6 @@ import java.util.List;
 public interface AuditUseCase {
 
     /**
-     * Записывает в журнал вход пользователя в систему.
-     *
-     * @param userId   идентификатор пользователя
-     * @param username имя пользователя, выполнившего вход
-     */
-    void logLogin(Long userId, String username);
-
-    /**
-     * Записывает в журнал выход пользователя из системы.
-     *
-     * @param userId   идентификатор пользователя
-     * @param username имя пользователя, выполнившего выход
-     */
-    void logLogout(Long userId, String username);
-
-    /**
-     * Записывает в журнал действие, связанное с товаром.
-     *
-     * @param userId         идентификатор пользователя
-     * @param username       имя пользователя, выполнившего действие
-     * @param action         тип действия (например, "PRODUCT_CREATE")
-     * @param productDetails детали о товаре
-     */
-    void logProductAction(Long userId, String username, String action, String productDetails, Long productId);
-
-    /**
      * Получает все записи журнала аудита.
      *
      * @return список всех записей аудита

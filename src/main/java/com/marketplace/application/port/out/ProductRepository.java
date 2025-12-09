@@ -1,7 +1,7 @@
 package com.marketplace.application.port.out;
 
-import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
+import com.marketplace.domain.model.Product;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -67,6 +67,14 @@ public interface ProductRepository {
      * @return список товаров в указанной категории
      */
     List<Product> findByCategory(Category category);
+
+    /**
+     * Находит товары по идентификатору категории.
+     *
+     * @param categoryId идентификатор категории для фильтрации
+     * @return список товаров в указанной категории и пустой список, если категория не найдена
+     */
+    List<Product> findByCategoryId(Long categoryId);
 
     /**
      * Находит товары в заданном ценовом диапазоне.

@@ -1,21 +1,18 @@
 package com.marketplace.mapper;
 
-import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
+import com.marketplace.domain.model.Product;
 import com.marketplace.dto.ProductDto;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
-import org.mapstruct.factory.Mappers;
 
 /**
  * Маппер для преобразования между DTO и доменной моделью товара. Обеспечивает двустороннее преобразование от
  * HTTP-представления к бизнес-объекту и обратно.
  */
-@Mapper
+@Mapper(componentModel = "spring")
 public interface ProductMapper {
-
-    ProductMapper INSTANCE = Mappers.getMapper(ProductMapper.class);
 
     /**
      * Преобразует DTO товара в доменную модель. Идентификатор категории из DTO используется для создания частичного

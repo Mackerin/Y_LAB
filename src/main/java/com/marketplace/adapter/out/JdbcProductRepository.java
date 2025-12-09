@@ -1,111 +1,135 @@
 package com.marketplace.adapter.out;
 
 import com.marketplace.application.port.out.ProductRepository;
-import com.marketplace.config.DatabaseConfig;
-import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
+import com.marketplace.domain.model.Product;
 import com.marketplace.exceptions.DataAccessException;
 import com.marketplace.exceptions.EntityNotFoundException;
 import com.marketplace.repository.rowmappers.ProductRowMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.sql.*;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
 
 import static com.marketplace.constants.DbSchemaConstants.*;
 
 /**
- * JDBC-реализация репозитория для управления товарами.
- * Выполняет операции CRUD и поиск/фильтрацию товаров в таблице entity.products.
- * Подключение к БД через защищённый метод getConnection(), что позволяет
- * переопределять его в интеграционных тестах для работы с Testcontainers.
+ * Реализация репозитория товаров на основе JDBC. Обеспечивает CRUD-операции над товарами в базе данных. Использует
+ * {@link JdbcTemplate} для безопасного выполнения SQL-запросов и предотвращения SQL-инъекций.
  */
+@Repository
+@Transactional
 public class JdbcProductRepository implements ProductRepository {
 
+    private final JdbcTemplate jdbcTemplate;
     private final ProductRowMapper rowMapper;
 
     /**
-     * Создаёт репозиторий товаров с указанным маппером для преобразования строк ResultSet в объекты {@link Product}.
+     * Конструктор репозитория товаров с внедрением зависимостей через Spring.
      *
-     * @param rowMapper маппер для преобразования данных из ResultSet в доменные объекты
+     * @param jdbcTemplate экземпляр {@link JdbcTemplate} для выполнения SQL-операций
+     * @param rowMapper    маппер для преобразования строк результата SQL-запроса в объекты {@link Product}
      */
-    public JdbcProductRepository(ProductRowMapper rowMapper) {
+    @Autowired
+    public JdbcProductRepository(JdbcTemplate jdbcTemplate, ProductRowMapper rowMapper) {
+        this.jdbcTemplate = jdbcTemplate;
         this.rowMapper = rowMapper;
     }
 
     /**
-     * Сохраняет товар в базу данных.
+     * Сохраняет товар в базу данных. Если у товара нет ID - выполняет вставку, если ID есть - обновляет существующую
+     * запись.
      *
-     * @param product товар для сохранения
-     * @return сохранённый товар с присвоенным ID
-     * @throws DataAccessException ошибка при взаимодействии с базой данных
+     * @param product товар для сохранения (может быть новым или существующим)
+     * @return сохранённый товар с присвоенным ID (если был новый)
+     * @throws DataAccessException если произошла ошибка при взаимодействии с БД
      */
     @Override
     public Product save(Product product) {
-        try (Connection conn = getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                Product saved = (product.getId() == null) ? insert(conn, product) : update(conn, product);
-                conn.commit();
-                return saved;
-            } catch (SQLException e) {
-                conn.rollback();
-                throw new DataAccessException("Ошибка сохранения товара", e);
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("Ошибка подключения к БД", e);
+        if (product.getId() == null) {
+            return insert(product);
+        } else {
+            return update(product);
         }
     }
 
     /**
-     * Вставляет новую запись о товаре в базу данных. Возвращает товар с присвоенным идентификатором.
+     * Вставляет новый товар в таблицу. Устанавливает поля createdAt и updatedAt.
      *
-     * @param conn    активное соединение с БД
-     * @param product товар для вставки
+     * @param product товар без ID (обязательно)
      * @return сохранённый товар с присвоенным ID
-     * @throws SQLException ошибка при выполнении SQL-запроса
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
-    private Product insert(Connection conn, Product product) throws SQLException {
-        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
-        try (PreparedStatement stmt = conn.prepareStatement(PRODUCT_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-            setProductParameters(stmt, product);
-            stmt.setTimestamp(7, now);
-            stmt.setTimestamp(8, now);
+    private Product insert(Product product) {
+        try {
+            KeyHolder keyHolder = new GeneratedKeyHolder();
+            Timestamp now = Timestamp.valueOf(LocalDateTime.now());
 
-            if (stmt.executeUpdate() == 0) {
-                throw new SQLException("Не удалось вставить товар");
-            }
-
-            try (ResultSet keys = stmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    return product.withId(keys.getLong(1));
-                } else {
-                    throw new SQLException("ID не сгенерирован");
+            jdbcTemplate.update(connection -> {
+                try {
+                    PreparedStatement ps = connection.prepareStatement(PRODUCT_INSERT, new String[]{"id"});
+                    setProductParameters(ps, product);
+                    ps.setTimestamp(7, now);
+                    ps.setTimestamp(8, now);
+                    return ps;
+                } catch (SQLException e) {
+                    throw new DataAccessException("Ошибка подготовки SQL запроса", e);
                 }
+            }, keyHolder);
+
+            Number key = keyHolder.getKey();
+            if (key != null) {
+                return product.withId(key.longValue());
             }
+            throw new DataAccessException("Не удалось получить ID товара");
+
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка вставки товара", e);
         }
     }
 
     /**
-     * Обновляет существующую запись о товаре в базе данных.
+     * Обновляет существующий товар по его ID. Устанавливает поле updatedAt. Выбрасывает {@link EntityNotFoundException},
+     * если товар не найден.
      *
-     * @param conn    активное соединение с БД
-     * @param product товар с обновлённой информацией и существующим ID
+     * @param product товар с установленным ID
      * @return обновлённый товар
-     * @throws SQLException            ошибка при выполнении SQL-запроса
-     * @throws EntityNotFoundException ошибка если товар не найден
+     * @throws EntityNotFoundException если товар с таким ID не существует
+     * @throws DataAccessException     если произошла ошибка при выполнении запроса
      */
-    private Product update(Connection conn, Product product) throws SQLException {
-        try (PreparedStatement stmt = conn.prepareStatement(PRODUCT_UPDATE)) {
-            setProductParameters(stmt, product);
-            stmt.setTimestamp(7, Timestamp.valueOf(LocalDateTime.now()));
-            stmt.setLong(8, product.getId());
+    private Product update(Product product) {
+        try {
+            Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+            int updated = jdbcTemplate.update(PRODUCT_UPDATE,
+                    product.getName(),
+                    product.getDescription(),
+                    product.getPrice(),
+                    product.getBrand(),
+                    product.getCategory().getId(),
+                    product.getStockQuantity(),
+                    now,
+                    product.getId()
+            );
 
-            if (stmt.executeUpdate() == 0) {
+            if (updated == 0) {
                 throw new EntityNotFoundException("Товар не найден для обновления");
             }
             return product;
+
+        } catch (EntityNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка обновления товара", e);
         }
     }
 
@@ -113,211 +137,184 @@ public class JdbcProductRepository implements ProductRepository {
      * Находит товар по его идентификатору.
      *
      * @param id идентификатор товара
-     * @return Optional с товаром, если он найден, иначе пустой
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @return {@link Optional} с товаром, если он найден или пустой, если нет
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public Optional<Product> findById(Long id) {
-        return executeForObject(PRODUCT_FIND_BY_ID, id);
+        try {
+            List<Product> products = jdbcTemplate.query(PRODUCT_FIND_BY_ID, rowMapper, id);
+            return products.isEmpty() ? Optional.empty() : Optional.of(products.get(0));
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска товара по ID", e);
+        }
     }
 
     /**
-     * Получает все товары из базы данных. Результат сортируется по идентификатору в порядке возрастания.
+     * Возвращает все товары из базы данных.
      *
-     * @return список всех товаров
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @return список всех товаров и пустой, если таблица пуста
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<Product> findAll() {
-        return executeQuery(PRODUCT_FIND_ALL);
+        try {
+            return jdbcTemplate.query(PRODUCT_FIND_ALL, rowMapper);
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка загрузки всех товаров", e);
+        }
     }
 
     /**
-     * Находит товары, название которых содержит указанную строку (регистронезависимо).
+     * Находит товары по названию.
      *
-     * @param name строка для поиска в названии товара
-     * @return список товаров, название которых содержит указанную подстроку
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @param name часть названия товара
+     * @return список товаров, содержащих указанную подстроку в названии
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<Product> findByName(String name) {
-        return executeQuery(PRODUCT_FIND_BY_NAME, "%" + name + "%");
+        try {
+            return jdbcTemplate.query(PRODUCT_FIND_BY_NAME, rowMapper, "%" + name + "%");
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска товаров по имени", e);
+        }
     }
 
     /**
-     * Находит товары указанного бренда (регистронезависимо).
+     * Находит товары по бренду.
      *
-     * @param brand название бренда
+     * @param brand часть названия бренда
      * @return список товаров указанного бренда
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<Product> findByBrand(String brand) {
-        return executeQuery(PRODUCT_FIND_BY_BRAND, "%" + brand + "%");
+        try {
+            return jdbcTemplate.query(PRODUCT_FIND_BY_BRAND, rowMapper, "%" + brand + "%");
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска товаров по бренду", e);
+        }
     }
 
     /**
-     * Находит товары, относящиеся к указанной категории.
+     * Находит товары по категории.
      *
-     * @param category категория для фильтрации
-     * @return список товаров в указанной категории и пустой список, если категория null или без ID
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @param category объект категории
+     * @return список товаров указанной категории
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<Product> findByCategory(Category category) {
-        if (category == null || category.getId() == null) return new ArrayList<>();
-        return executeQuery(PRODUCT_FIND_BY_CATEGORY, category.getId());
+        if (category == null || category.getId() == null) {
+            return List.of();
+        }
+        return findByCategoryId(category.getId());
+    }
+
+    /**
+     * Находит товары по идентификатору категории.
+     *
+     * @param categoryId идентификатор категории
+     * @return список товаров указанной категории
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
+     */
+    @Override
+    public List<Product> findByCategoryId(Long categoryId) {
+        if (categoryId == null) {
+            return List.of();
+        }
+        try {
+            return jdbcTemplate.query(PRODUCT_FIND_BY_CATEGORY, rowMapper, categoryId);
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска товаров по ID категории", e);
+        }
     }
 
     /**
      * Находит товары в заданном ценовом диапазоне.
      *
-     * @param min минимальная цена
-     * @param max максимальная цена
-     * @return список товаров с ценой в диапазоне [min, max]
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @param min минимальная цена ( >= 0)
+     * @param max максимальная цена ( >= min)
+     * @return список товаров в указанном диапазоне
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<Product> findByPriceRange(BigDecimal min, BigDecimal max) {
-        return executeQuery(PRODUCT_FIND_BY_PRICE_RANGE, min, max);
+        try {
+            return jdbcTemplate.query(PRODUCT_FIND_BY_PRICE_RANGE, rowMapper, min, max);
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска товаров по ценовому диапазону", e);
+        }
     }
 
     /**
-     * Выполняет поиск товаров по ключевому слову
-     * в названии, описании, бренде и названии категории (регистронезависимо).
+     * Поиск товаров по ключевому слову. Ищет совпадения в названии, описании, бренде и категории.
      *
-     * @param keyword ключевое слово для поиска
-     * @return список товаров, соответствующих запросу
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @param keyword ключевое слово
+     * @return список товаров, содержащих ключевое слово
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public List<Product> searchByKeyword(String keyword) {
-        String pattern = "%" + keyword.toLowerCase() + "%";
-        return executeQuery(PRODUCT_SEARCH_BY_KEYWORD, pattern, pattern, pattern, pattern);
+        try {
+            String pattern = "%" + keyword.toLowerCase() + "%";
+            return jdbcTemplate.query(PRODUCT_SEARCH_BY_KEYWORD, rowMapper, pattern, pattern, pattern, pattern);
+        } catch (Exception e) {
+            throw new DataAccessException("Ошибка поиска товаров по ключевому слову", e);
+        }
     }
 
     /**
      * Удаляет товар по его идентификатору.
      *
-     * @param id идентификатор товара для удаления
-     * @return true, если товар был успешно удалён и false, если товар не найден
-     * @throws IllegalArgumentException если ID равен null
-     * @throws DataAccessException      ошибка при выполнении запроса
+     * @param id идентификатор товара
+     * @return true, если товар был удалён и false, если товар не найден
+     * @throws IllegalArgumentException если id равен null
+     * @throws DataAccessException      если произошла ошибка при выполнении запроса
      */
     @Override
     public boolean deleteById(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("ID товара не может быть null");
         }
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(PRODUCT_DELETE)) {
-            stmt.setLong(1, id);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
+        try {
+            int deleted = jdbcTemplate.update(PRODUCT_DELETE, id);
+            return deleted > 0;
+        } catch (Exception e) {
             throw new DataAccessException("Ошибка удаления товара", e);
         }
     }
 
     /**
-     * Возвращает общее количество товаров в каталоге.
+     * Возвращает общее количество товаров в базе данных.
      *
-     * @return количество записей в таблице entity.products
-     * @throws DataAccessException ошибка при выполнении запроса
+     * @return число товаров
+     * @throws DataAccessException если произошла ошибка при выполнении запроса
      */
     @Override
     public long count() {
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(PRODUCT_COUNT);
-             ResultSet rs = stmt.executeQuery()) {
-            return rs.next() ? rs.getLong(1) : 0L;
-        } catch (SQLException e) {
+        try {
+            Long count = jdbcTemplate.queryForObject(PRODUCT_COUNT, Long.class);
+            return count != null ? count : 0L;
+        } catch (Exception e) {
             throw new DataAccessException("Ошибка подсчёта товаров", e);
         }
     }
 
     /**
-     * Устанавливает параметры PreparedStatement для операций вставки или обновления товара.
+     * Устанавливает параметры PreparedStatement для вставки товара.
      *
-     * @param stmt    PreparedStatement
+     * @param ps      PreparedStatement, который нужно заполнить
      * @param product товар, данные которого нужно установить
-     * @throws SQLException ошибка при установке параметров
+     * @throws SQLException если возникла ошибка SQL
      */
-    private void setProductParameters(PreparedStatement stmt, Product product) throws SQLException {
-        stmt.setString(1, product.getName());
-        stmt.setString(2, product.getDescription());
-        stmt.setBigDecimal(3, product.getPrice());
-        stmt.setString(4, product.getBrand());
-        stmt.setLong(5, product.getCategory().getId());
-        stmt.setInt(6, product.getStockQuantity());
-    }
-
-    /**
-     * Вспомогательный метод для выполнения SQL-запросов, возвращающих список товаров.
-     *
-     * @param sql    SQL-запрос
-     * @param params параметры запроса
-     * @return список объектов {@link Product}
-     * @throws DataAccessException ошибка при выполнении запроса
-     */
-    private List<Product> executeQuery(String sql, Object... params) {
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) {
-                stmt.setObject(i + 1, params[i]);
-            }
-            ResultSet rs = stmt.executeQuery();
-            return mapToList(rs, rowMapper);
-        } catch (SQLException e) {
-            throw new DataAccessException("Ошибка выполнения запроса", e);
-        }
-    }
-
-    /**
-     * Вспомогательный метод для выполнения SQL-запросов, возвращающих один товар.
-     *
-     * @param sql   SQL-запрос
-     * @param param параметр запроса
-     * @return Optional с товаром, если найден, иначе пустой
-     * @throws DataAccessException ошибка при выполнении запроса
-     */
-    private Optional<Product> executeForObject(String sql, Object param) {
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setObject(1, param);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                return Optional.of(rowMapper.mapRow(rs, 1));
-            }
-            return Optional.empty();
-        } catch (SQLException e) {
-            throw new DataAccessException("Ошибка выполнения запроса", e);
-        }
-    }
-
-    /**
-     * Преобразует {@link ResultSet} в список объектов {@link Product}.
-     *
-     * @param rs     результат выполнения SQL-запроса
-     * @param mapper маппер для преобразования строки в объект
-     * @return список объектов {@link Product}
-     * @throws SQLException ошибка при чтении данных из ResultSet
-     */
-    private List<Product> mapToList(ResultSet rs, ProductRowMapper mapper) throws SQLException {
-        List<Product> list = new ArrayList<>();
-        int rowNum = 0;
-        while (rs.next()) {
-            list.add(mapper.mapRow(rs, ++rowNum));
-        }
-        return list;
-    }
-
-    /**
-     * Получает подключение к БД. Переопределяется в интеграционных тестах.
-     *
-     * @return активное соединение с базой данных
-     * @throws SQLException ошибка при создании подключения
-     */
-    protected Connection getConnection() throws SQLException {
-        return new DatabaseConfig().getConnection();
+    private void setProductParameters(PreparedStatement ps, Product product) throws SQLException {
+        ps.setString(1, product.getName());
+        ps.setString(2, product.getDescription());
+        ps.setBigDecimal(3, product.getPrice());
+        ps.setString(4, product.getBrand());
+        ps.setLong(5, product.getCategory().getId());
+        ps.setInt(6, product.getStockQuantity());
     }
 }

@@ -3,16 +3,13 @@ package com.marketplace.mapper;
 import com.marketplace.domain.model.AuditLog;
 import com.marketplace.dto.AuditLogDto;
 import org.mapstruct.Mapper;
-import org.mapstruct.factory.Mappers;
 
 /**
  * Маппер для преобразования записей журнала аудита между доменной моделью и DTO. Обеспечивает безопасную и читаемую
  * передачу данных аудита через HTTP API.
  */
-@Mapper
+@Mapper(componentModel = "spring")
 public interface AuditLogMapper {
-
-    AuditLogMapper INSTANCE = Mappers.getMapper(AuditLogMapper.class);
 
     /**
      * Преобразует доменную запись аудита в DTO для передачи клиенту. Используется при запросе списка записей аудита

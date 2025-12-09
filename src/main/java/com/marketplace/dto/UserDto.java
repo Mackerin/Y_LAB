@@ -1,20 +1,27 @@
 package com.marketplace.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
+
+import javax.validation.constraints.NotBlank;
 
 /**
  * DTO для передачи информации о пользователе. Используется в ответах и, при необходимости, в запросах на управление
  * пользователями.
  */
+@ApiModel(description = "Модель пользователя")
 public class UserDto {
-
+    @ApiModelProperty(value = "Идентификатор пользователя", example = "1", required = false)
     private Long id;
 
+    @ApiModelProperty(value = "Имя пользователя", example = "admin", required = true)
     @NotBlank(message = "Имя пользователя не может быть пустым")
     private String username;
 
+    @ApiModelProperty(value = "Роль пользователя", example = "ADMIN", required = true)
     private String role;
 
+    @ApiModelProperty(value = "Флаг активности", example = "true", required = true)
     private boolean active;
 
     /**

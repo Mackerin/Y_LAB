@@ -4,8 +4,13 @@ import com.marketplace.annotation.Auditable;
 import com.marketplace.annotation.LogExecutionTime;
 import com.marketplace.application.port.in.ProductUseCase;
 import com.marketplace.application.port.out.ProductRepository;
-import com.marketplace.domain.model.Product;
 import com.marketplace.domain.model.Category;
+import com.marketplace.domain.model.Product;
+import com.marketplace.exceptions.EntityNotFoundException;
+import com.marketplace.exceptions.ValidationException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -13,16 +18,17 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static com.marketplace.constants.CacheConstants.*;
 import static com.marketplace.constants.CategoryConstants.AVAILABLE_CATEGORIES;
 import static com.marketplace.constants.MetricsConstants.*;
 import static com.marketplace.constants.RequestTypeConstants.*;
 import static com.marketplace.constants.ValidationMessagesConstants.*;
 
 /**
- * Доменный сервис для бизнес-логики, связанной с товарами.
- * Реализует интерфейс ProductUseCase и содержит основные бизнес-правила с кэшированием и метриками.
+ * Сервис для управления товарами. Обеспечивает полный набор операций CRUD, поиск, фильтрацию, кэширование и сбор метрик.
+ * Интегрирован с системой аудита через аннотацию {@link Auditable}.
  */
+@Service
+@Transactional
 public class ProductService implements ProductUseCase {
 
     private final ProductRepository productRepository;
@@ -36,34 +42,35 @@ public class ProductService implements ProductUseCase {
     private final long startupTime = System.currentTimeMillis();
 
     /**
-     * Конструктор ProductService с зависимостью от репозитория товаров.
+     * Конструктор сервиса товаров с внедрением зависимостей через Spring. Инициализирует кэши и счётчики метрик.
      *
-     * @param productRepository реализация репозитория товаров
-     * @throws NullPointerException если репозиторий равен null
+     * @param productRepository репозиторий для доступа к данным товаров
+     * @param searchCache       кэш для результатов поиска
+     * @param productCache      кэш для отдельных товаров по ID
      */
-    public ProductService(ProductRepository productRepository) {
+    @Autowired
+    public ProductService(ProductRepository productRepository,
+                          CacheService<String, List<Product>> searchCache,
+                          CacheService<Long, Product> productCache) {
         this.productRepository = Objects.requireNonNull(productRepository,
                 "ProductRepository не может быть null");
-        this.productCache = new CacheService<>(PRODUCT_CACHE_TTL_MS, PRODUCT_CACHE_MAX_SIZE);
-        this.searchCache = new CacheService<>(SEARCH_CACHE_TTL_MS, SEARCH_CACHE_MAX_SIZE);
+        this.searchCache = Objects.requireNonNull(searchCache,
+                "SearchCache не может быть null");
+        this.productCache = Objects.requireNonNull(productCache,
+                "ProductCache не может быть null");
         initializeMetrics();
     }
 
     /**
-     * Инициализирует счётчики и хранилища для сбора метрик по типам запросов.
+     * Добавляет новый товар в каталог. Метод автоматически логируется в журнале аудита благодаря {@link Auditable}.
+     * После сохранения инвалидирует кэш поиска.
+     *
+     * @param product товар для добавления
+     * @return сохранённый товар с присвоенным ID и временными метками
+     * @throws ValidationException     если данные товара некорректны
+     * @throws EntityNotFoundException если категория товара не существует
      */
-    private void initializeMetrics() {
-        String[] types = {SEARCH_REQ, GET_BY_ID_REQ, GET_ALL_REQ, FILTER_REQ, ADD_REQ, UPDATE_REQ, DELETE_REQ};
-        for (String type : types) {
-            requestCounters.put(type, new AtomicLong(0));
-            requestTimes.put(type, new ArrayList<>());
-        }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Auditable(action = "ДОБАВЛЕНИЕ_ТОВАРА")
+    @Auditable(action = "ДОБАВЛЕНИЕ_ПРОДУКТА", entityType = "Product")
     @LogExecutionTime
     @Override
     public Product addProduct(Product product) {
@@ -76,12 +83,7 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Выполняет внутреннюю логику добавления товара: валидацию, установку временных меток,
-     * сохранение в репозиторий и обновление кэшей.
-     *
-     * @param product товар для добавления
-     * @return сохранённый товар с присвоенным ID и временными метками
-     * @throws IllegalArgumentException при нарушении правил валидации
+     * Внутренний метод добавления товара. Устанавливает временные метки и сохраняет товар в репозитории.
      */
     private Product addProductInternal(Product product) {
         validateProduct(product);
@@ -95,7 +97,12 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Получает товар по его уникальному идентификатору. Сначала проверяет кэш, при промахе обращается к репозиторию.
+     *
+     * @param id идентификатор товара
+     * @return найденный товар
+     * @throws ValidationException     если ID некорректен
+     * @throws EntityNotFoundException если товар не найден
      */
     @LogExecutionTime
     @Override
@@ -111,7 +118,7 @@ public class ProductService implements ProductUseCase {
         } else {
             cacheMisses.incrementAndGet();
             product = productRepository.findById(id)
-                    .orElseThrow(() -> new IllegalArgumentException(PRODUCT_NOT_FOUND_WITH_ID + id));
+                    .orElseThrow(() -> new EntityNotFoundException("Товар с ID " + id + " не найден"));
             productCache.put(id, product);
         }
 
@@ -120,7 +127,9 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает список всех доступных категорий товаров.
+     *
+     * @return неизменяемый список категорий
      */
     @Override
     public List<Category> getAvailableCategories() {
@@ -128,7 +137,9 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Получает все товары из каталога.
+     *
+     * @return список всех товаров
      */
     @LogExecutionTime
     @Override
@@ -140,9 +151,15 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Обновляет существующий товар в каталоге. Метод автоматически логируется в журнале благодаря {@link Auditable}.
+     * После обновления инвалидирует кэш поиска и обновляет кэш по ID.
+     *
+     * @param product товар с обновлённой информацией
+     * @return true, если обновление успешно
+     * @throws ValidationException     если данные товара некорректны
+     * @throws EntityNotFoundException если товар с указанным ID не существует
      */
-    @Auditable(action = "ОБНОВЛЕНИЕ_ТОВАРА")
+    @Auditable(action = "ОБНОВЛЕНИЕ_ПРОДУКТА", entityType = "Product")
     @LogExecutionTime
     @Override
     public boolean updateProduct(Product product) {
@@ -153,12 +170,7 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Выполняет внутреннюю логику обновления товара: валидацию, обновление временной метки,
-     * сохранение и обновление кэшей.
-     *
-     * @param product товар для обновления
-     * @return true, если товар был успешно обновлён; false, если товар не найден
-     * @throws IllegalArgumentException при нарушении правил валидации
+     * Внутренний метод обновления товара.
      */
     private boolean updateProductInternal(Product product) {
         validateProduct(product);
@@ -171,13 +183,18 @@ public class ProductService implements ProductUseCase {
             invalidateSearchCache();
             return true;
         }
-        return false;
+        throw new EntityNotFoundException("Товар с ID " + product.getId() + " не найден для обновления");
     }
 
     /**
-     * {@inheritDoc}
+     * Удаляет товар из каталога по его идентификатору. Метод автоматически логируется благодаря {@link Auditable}.
+     * После удаления инвалидирует кэш поиска и удаляет запись из кэша по ID.
+     *
+     * @param id идентификатор товара для удаления
+     * @return true, если удаление успешно
+     * @throws ValidationException если ID некорректен
      */
-    @Auditable(action = "УДАЛЕНИЕ_ТОВАРА")
+    @Auditable(action = "УДАЛЕНИЕ_ПРОДУКТА", entityType = "Product")
     @LogExecutionTime
     @Override
     public boolean deleteProduct(Long id) {
@@ -188,12 +205,7 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Выполняет внутреннюю логику удаления товара: валидацию ID, удаление из репозитория
-     * и обновление соответствующих записей в кэше.
-     *
-     * @param id идентификатор товара для удаления
-     * @return true, если товар был успешно удалён; false, если товар не найден
-     * @throws IllegalArgumentException если ID недопустим
+     * Внутренний метод удаления товара.
      */
     private boolean deleteProductInternal(Long id) {
         validateProductId(id);
@@ -206,7 +218,12 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Выполняет поиск товаров по ключевому слову в названии, описании, бренде и категории. Результаты кэшируются для
+     * ускорения повторных запросов.
+     *
+     * @param keyword ключевое слово для поиска
+     * @return список товаров, соответствующих запросу
+     * @throws ValidationException если ключевое слово пусто
      */
     @LogExecutionTime
     @Override
@@ -221,7 +238,11 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Находит товары по названию бренда (регистронезависимо). Результаты кэшируются.
+     *
+     * @param brand название бренда
+     * @return список товаров указанного бренда
+     * @throws ValidationException если бренд пуст
      */
     @LogExecutionTime
     @Override
@@ -236,7 +257,11 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Находит товары по объекту категории. Результаты кэшируются.
+     *
+     * @param category объект категории
+     * @return список товаров в указанной категории
+     * @throws ValidationException если категория null
      */
     @LogExecutionTime
     @Override
@@ -251,38 +276,42 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Находит категорию по её идентификатору.
+     * Находит товары по идентификатору категории. Перед поиском проверяет существование категории в списке доступных.
+     * Результаты кэшируются.
      *
      * @param categoryId идентификатор категории
-     * @return категория, если найдена
-     * @throws IllegalArgumentException если категория с указанным ID не существует
-     */
-    private Category findCategoryById(Long categoryId) {
-        if (categoryId == null || categoryId <= 0) {
-            throw new IllegalArgumentException("ID категории должен быть положительным числом");
-        }
-        return getAvailableCategories().stream()
-                .filter(cat -> cat.getId().equals(categoryId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Категория с ID " + categoryId + " не найдена"));
-    }
-
-    /**
-     * {@inheritDoc}
+     * @return список товаров в указанной категории
+     * @throws ValidationException     если ID <= 0
+     * @throws EntityNotFoundException если категория не существует
      */
     @LogExecutionTime
     @Override
     public List<Product> findByCategoryId(Long categoryId) {
         long startTime = System.currentTimeMillis();
-        Category category = findCategoryById(categoryId);
+
+        if (categoryId == null || categoryId <= 0) {
+            throw new ValidationException("ID категории должен быть положительным числом");
+        }
+
+        boolean categoryExists = getAvailableCategories().stream()
+                .anyMatch(cat -> cat.getId().equals(categoryId));
+        if (!categoryExists) {
+            throw new EntityNotFoundException("Категория с ID " + categoryId + " не найдена");
+        }
+
         String key = "category:" + categoryId;
-        List<Product> result = getCachedOrCompute(key, () -> productRepository.findByCategory(category));
+        List<Product> result = getCachedOrCompute(key, () -> productRepository.findByCategoryId(categoryId));
         recordRequest(FILTER_REQ, System.currentTimeMillis() - startTime);
         return result;
     }
 
     /**
-     * {@inheritDoc}
+     * Находит товары в заданном ценовом диапазоне (включительно). Результаты кэшируются.
+     *
+     * @param minPrice минимальная цена ( >= 0)
+     * @param maxPrice максимальная цена ( >= minPrice)
+     * @return список товаров в ценовом диапазоне
+     * @throws ValidationException если диапазон некорректен
      */
     @LogExecutionTime
     @Override
@@ -297,12 +326,11 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Получает результат из кэша по ключу или вычисляет его с помощью поставщика,
-     * если запись отсутствует или устарела.
+     * Возвращает результат из кэша или вычисляет его с помощью поставщика и сохраняет в кэш.
      *
-     * @param cacheKey ключ для поиска в кэше
-     * @param supplier функция для вычисления результата при отсутствии в кэше
-     * @return результат поиска или фильтрации
+     * @param cacheKey ключ для кэширования
+     * @param supplier поставщик данных (вызывается при промахе кэша)
+     * @return список товаров
      */
     private List<Product> getCachedOrCompute(String cacheKey, Supplier<List<Product>> supplier) {
         Optional<List<Product>> cached = searchCache.get(cacheKey);
@@ -318,15 +346,16 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Очищает весь кэш поисковых запросов для обеспечения согласованности данных
-     * после изменений в каталоге товаров.
+     * Инвалидирует весь кэш поисковых запросов. Вызывается при изменении данных.
      */
     private void invalidateSearchCache() {
         searchCache.clear();
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает общее количество товаров в каталоге.
+     *
+     * @return число товаров
      */
     @LogExecutionTime
     @Override
@@ -335,24 +364,51 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Формирует и возвращает комплексные системные метрики:
+     * - количество товаров,
+     * - общее число запросов,
+     * - время работы,
+     * - статистику кэша,
+     * - счётчики по типам запросов,
+     * - производительность (среднее, min, max время выполнения).
+     *
+     * @return мапа с ключами метрик и их значениями
      */
     @LogExecutionTime
     @Override
     public Map<String, Object> getSystemMetrics() {
         Map<String, Object> metrics = new LinkedHashMap<>();
+        addBasicMetrics(metrics);
+        addCacheMetrics(metrics);
+        addRequestMetrics(metrics);
+        return metrics;
+    }
 
+    /**
+     * Добавляет базовые метрики - общее число товаров, запросов и время работы системы.
+     */
+    private void addBasicMetrics(Map<String, Object> metrics) {
         metrics.put(TOTAL_PRODUCTS, getTotalProducts());
         metrics.put(TOTAL_REQUESTS, totalRequests.get());
         metrics.put(SYSTEM_UPTIME, formatUptime(System.currentTimeMillis() - startupTime));
+    }
 
+    /**
+     * Добавляет метрики, связанные с кэшированием - размеры кэшей и hit rate.
+     */
+    private void addCacheMetrics(Map<String, Object> metrics) {
         long hits = cacheHits.get();
         long misses = cacheMisses.get();
         double hitRate = (hits + misses == 0) ? 0.0 : (double) hits / (hits + misses) * 100;
         metrics.put(PRODUCT_CACHE_SIZE, productCache.size());
         metrics.put(SEARCH_CACHE_SIZE, searchCache.size());
         metrics.put(CACHE_HIT_RATE, hitRate);
+    }
 
+    /**
+     * Добавляет статистику по типам запросов - счётчики и производительность.
+     */
+    private void addRequestMetrics(Map<String, Object> metrics) {
         Map<String, Long> counts = new HashMap<>();
         requestCounters.forEach((type, counter) -> counts.put(type, counter.get()));
         metrics.put(REQUEST_COUNTS, counts);
@@ -370,16 +426,14 @@ public class ProductService implements ProductUseCase {
             }
         });
         metrics.put(PERFORMANCE, perf);
-
-        return metrics;
     }
 
     /**
-     * Регистрирует выполненный запрос для сбора метрик: увеличивает счётчики
-     * и сохраняет время выполнения для последующего анализа производительности.
+     * Фиксирует выполнение запроса заданного типа и его длительность. Обновляет счётчики метрик, и сохраняет время для
+     * расчёта производительности.
      *
-     * @param type     тип запроса (например, "ПОИСК", "ДОБАВЛЕНИЕ")
-     * @param duration время выполнения запроса в миллисекундах
+     * @param type     тип запроса
+     * @param duration длительность выполнения в миллисекундах
      */
     private void recordRequest(String type, long duration) {
         totalRequests.incrementAndGet();
@@ -393,79 +447,79 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Проверяет корректность товара.
+     * Валидирует объект товара на корректность заполнения.
      *
-     * @param p товар для проверки
-     * @throws IllegalArgumentException при нарушении бизнес-правил
+     * @param p товар для валидации
+     * @throws ValidationException если товар или его поля некорректны
      */
     private void validateProduct(Product p) {
-        if (p == null) throw new IllegalArgumentException(PRODUCT_NULL);
-        if (isEmpty(p.getName())) throw new IllegalArgumentException(PRODUCT_NAME_EMPTY);
+        if (p == null) throw new ValidationException(PRODUCT_NULL);
+        if (isEmpty(p.getName())) throw new ValidationException(PRODUCT_NAME_EMPTY);
         if (p.getPrice() == null || p.getPrice().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException(PRICE_NEGATIVE);
+            throw new ValidationException(PRICE_NEGATIVE);
         }
         if (p.getStockQuantity() == null || p.getStockQuantity() < 0) {
-            throw new IllegalArgumentException(STOCK_NEGATIVE);
+            throw new ValidationException(STOCK_NEGATIVE);
         }
-        if (p.getCategory() == null) throw new IllegalArgumentException(CATEGORY_NULL);
+        if (p.getCategory() == null) throw new ValidationException(CATEGORY_NULL);
     }
 
     /**
-     * Проверяет корректность идентификатора товара.
+     * Валидирует идентификатор товара.
      *
-     * @param id идентификатор для проверки
-     * @throws IllegalArgumentException если ID недопустим
+     * @param id идентификатор товара
+     * @throws ValidationException если ID <= 0 или null
      */
     private void validateProductId(Long id) {
-        if (id == null || id <= 0) throw new IllegalArgumentException(ID_MUST_BE_POSITIVE);
+        if (id == null || id <= 0) throw new ValidationException(ID_MUST_BE_POSITIVE);
     }
 
     /**
-     * Проверяет корректность ключевого слова для поиска.
+     * Валидирует ключевое слово для поиска.
      *
      * @param kw ключевое слово
-     * @throws IllegalArgumentException если ключевое слово пустое
+     * @throws ValidationException если пусто
      */
     private void validateSearchKeyword(String kw) {
-        if (isEmpty(kw)) throw new IllegalArgumentException(SEARCH_KEYWORD_EMPTY);
+        if (isEmpty(kw)) throw new ValidationException(SEARCH_KEYWORD_EMPTY);
     }
 
     /**
-     * Проверяет корректность бренда.
+     * Валидирует название бренда.
      *
      * @param brand бренд
-     * @throws IllegalArgumentException если бренд пустой
+     * @throws ValidationException если пусто
      */
     private void validateBrand(String brand) {
-        if (isEmpty(brand)) throw new IllegalArgumentException(BRAND_EMPTY);
+        if (isEmpty(brand)) throw new ValidationException(BRAND_EMPTY);
     }
 
     /**
-     * Проверяет корректность категории.
+     * Валидирует объект категории.
      *
      * @param cat категория
-     * @throws IllegalArgumentException если категория null
+     * @throws ValidationException если null
      */
     private void validateCategory(Category cat) {
-        if (cat == null) throw new IllegalArgumentException(CATEGORY_NULL);
+        if (cat == null) throw new ValidationException(CATEGORY_NULL);
     }
 
     /**
-     * Проверяет корректность диапазона цен.
+     * Валидирует ценовой диапазон.
      *
      * @param min минимальная цена
      * @param max максимальная цена
-     * @throws IllegalArgumentException при нарушении ограничений
+     * @throws ValidationException если диапазон некорректен
      */
     private void validatePriceRange(BigDecimal min, BigDecimal max) {
         if (min == null || max == null) {
-            throw new IllegalArgumentException(PRICE_RANGE_NULL);
+            throw new ValidationException(PRICE_RANGE_NULL);
         }
         if (min.compareTo(BigDecimal.ZERO) < 0 || max.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException(PRICES_MUST_BE_NON_NEGATIVE);
+            throw new ValidationException(PRICES_MUST_BE_NON_NEGATIVE);
         }
         if (min.compareTo(max) > 0) {
-            throw new IllegalArgumentException(MIN_PRICE_EXCEEDS_MAX);
+            throw new ValidationException(MIN_PRICE_EXCEEDS_MAX);
         }
     }
 
@@ -473,16 +527,16 @@ public class ProductService implements ProductUseCase {
      * Проверяет, является ли строка пустой или null.
      *
      * @param s строка для проверки
-     * @return true, если строка пустая или null
+     * @return true, если строка пуста или null
      */
     private boolean isEmpty(String s) {
         return s == null || s.trim().isEmpty();
     }
 
     /**
-     * Форматирует время работы системы.
+     * Преобразует длительность в миллисекундах в формат "Xh Ym Zs".
      *
-     * @param ms время в миллисекундах
+     * @param ms длительность в миллисекундах
      * @return строка вида "1h 30m 45s"
      */
     private String formatUptime(long ms) {
@@ -491,18 +545,21 @@ public class ProductService implements ProductUseCase {
     }
 
     /**
-     * Функциональный интерфейс для отложенного вычисления значения.
-     * Используется для ленивой загрузки данных в кэш.
-     *
-     * @param <T> тип результата вычисления
+     * Функциональный интерфейс для ленивого вычисления списка товаров.
      */
     @FunctionalInterface
     private interface Supplier<T> {
-        /**
-         * Вычисляет и возвращает значение.
-         *
-         * @return результат вычисления
-         */
         T get();
+    }
+
+    /**
+     * Инициализирует счётчики и списки времени для всех типов запросов.
+     */
+    private void initializeMetrics() {
+        String[] types = {SEARCH_REQ, GET_BY_ID_REQ, GET_ALL_REQ, FILTER_REQ, ADD_REQ, UPDATE_REQ, DELETE_REQ};
+        for (String type : types) {
+            requestCounters.put(type, new AtomicLong(0));
+            requestTimes.put(type, new ArrayList<>());
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.marketplace.dto;
 
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,20 +12,28 @@ import java.time.LocalDateTime;
  */
 @Getter
 @Setter
+@ApiModel(description = "Запись в журнале аудита")
 public class AuditLogDto {
 
+    @ApiModelProperty(value = "Уникальный идентификатор записи", example = "1", required = false)
     private Long id;
 
+    @ApiModelProperty(value = "ID пользователя", example = "1", required = true)
     private Long userId;
 
+    @ApiModelProperty(value = "Имя пользователя", example = "admin", required = true)
     private String username;
 
+    @ApiModelProperty(value = "Тип действия", example = "ДОБАВЛЕНИЕ_ПРОДУКТА", required = true)
     private String action;
 
+    @ApiModelProperty(value = "Тип сущности", example = "Product", required = true)
     private String entityType;
 
+    @ApiModelProperty(value = "ID сущности", example = "4", required = false)
     private Long entityId;
 
+    @ApiModelProperty(value = "Дата и время действия", example = "2025-11-28T07:49:53.422Z", required = true)
     private LocalDateTime timestamp;
 
     /**

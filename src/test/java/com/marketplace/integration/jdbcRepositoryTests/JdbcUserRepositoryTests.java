@@ -7,11 +7,13 @@ import com.marketplace.exceptions.EntityNotFoundException;
 import com.marketplace.integration.BaseIntegrationTest;
 import com.marketplace.repository.rowmappers.UserRowMapper;
 import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
+import javax.sql.DataSource;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,27 +22,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Интеграционные тесты для JdbcUserRepository")
 class JdbcUserRepositoryTests extends BaseIntegrationTest {
+
+    @Autowired
+    private DataSource dataSource;
+
     private JdbcUserRepository userRepository;
+    private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        try (Connection conn = getTestConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("DELETE FROM entity.users");
-            stmt.execute("ALTER SEQUENCE entity.user_seq RESTART WITH 1");
-        }
+    void setUp() {
+        jdbcTemplate = createJdbcTemplate(dataSource);
 
-        userRepository = new JdbcUserRepository(UserRowMapper.INSTANCE) {
-            @Override
-            protected Connection getConnection() throws SQLException {
-                return getTestConnection();
-            }
-        };
-    }
+        jdbcTemplate.execute("DELETE FROM entity.users");
+        jdbcTemplate.execute("ALTER SEQUENCE entity.user_seq RESTART WITH 1");
 
-    @AfterEach
-    void tearDown() throws SQLException {
-        restoreTestUsers();
+        UserRowMapper userMapper = new UserRowMapper();
+        userRepository = new JdbcUserRepository(jdbcTemplate, userMapper);
     }
 
     @Test

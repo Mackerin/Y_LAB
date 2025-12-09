@@ -1,10 +1,12 @@
 package com.marketplace.domain.service;
 
-import com.marketplace.annotation.Auditable;
 import com.marketplace.annotation.LogExecutionTime;
 import com.marketplace.application.port.in.UserUseCase;
 import com.marketplace.application.port.out.UserRepository;
 import com.marketplace.domain.model.User;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,32 +16,35 @@ import static com.marketplace.constants.ValidationMessagesConstants.PASSWORD_EMP
 import static com.marketplace.constants.ValidationMessagesConstants.USERNAME_EMPTY;
 
 /**
- * Сервис управления пользователями и сессиями. Обеспечивает аутентификацию, управление сессией и проверку прав доступа.
+ * Сервис для управления пользователями и аутентификацией. Обеспечивает вход/выход из системы, проверку прав и получение
+ * информации о текущем пользователе.
  */
+@Service
+@Transactional
 public class UserService implements UserUseCase {
+
     private final UserRepository userRepository;
     private User currentUser;
     private final AtomicInteger activeUsers = new AtomicInteger(0);
 
     /**
-     * Конструктор сервиса пользователей с заданным репозиторием.
+     * Конструктор сервиса пользователей с внедрением зависимости через Spring.
      *
      * @param userRepository репозиторий для доступа к данным пользователей
      */
+    @Autowired
     public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
     }
 
     /**
-     * Выполняет аутентификацию пользователя по имени и паролю. При успешной аутентификации устанавливает
-     * текущего пользователя и увеличивает счётчик активных пользователей.
+     * Выполняет аутентификацию пользователя по имени и паролю. При успешной аутентификации устанавливает текущего
+     * пользователя и увеличивает счётчик активных пользователей.
      *
      * @param username имя пользователя
      * @param password пароль
-     * @return true, если аутентификация успешна и пользователь активен
-     * @throws IllegalArgumentException если логин или пароль пусты
+     * @return true, если аутентификация успешна и false - если учётные данные неверны или пользователь неактивен
      */
-    @Auditable(action = "ВХОД", entityType = "User")
     @LogExecutionTime
     @Override
     public boolean login(String username, String password) {
@@ -58,9 +63,8 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Выполняет выход текущего пользователя из системы. Очищает сессию и уменьшает счётчик активных пользователей.
      */
-    @Auditable(action = "ВЫХОД", entityType = "User")
     @LogExecutionTime
     @Override
     public void logout() {
@@ -71,7 +75,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Проверяет, вошёл ли пользователь в систему.
+     *
+     * @return true, если есть активная сессия
      */
     @Override
     public boolean isLoggedIn() {
@@ -79,7 +85,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Проверяет, является ли текущий пользователь администратором.
+     *
+     * @return true, если пользователь вошёл и имеет роль ADMIN
      */
     @Override
     public boolean isAdmin() {
@@ -87,7 +95,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает данные текущего вошедшего пользователя.
+     *
+     * @return объект пользователя или null, если пользователь не авторизован
      */
     @Override
     public User getCurrentUser() {
@@ -95,7 +105,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает имя текущего пользователя.
+     *
+     * @return имя пользователя или null, если не авторизован
      */
     @Override
     public String getCurrentUsername() {
@@ -103,7 +115,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает идентификатор текущего пользователя.
+     *
+     * @return ID пользователя или null, если не авторизован
      */
     @Override
     public Long getCurrentUserId() {
@@ -111,7 +125,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает общее количество зарегистрированных пользователей.
+     *
+     * @return число пользователей в системе
      */
     @Override
     public int getTotalUsers() {
@@ -119,7 +135,9 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * {@inheritDoc}
+     * Возвращает количество активных пользователей.
+     *
+     * @return число активных пользователей
      */
     @Override
     public int getActiveUsersCount() {
@@ -127,7 +145,20 @@ public class UserService implements UserUseCase {
     }
 
     /**
-     * Проверяет корректность учётных данных.
+     * Получает пользователя по его идентификатору.
+     *
+     * @param id идентификатор пользователя
+     * @return объект пользователя
+     * @throws IllegalArgumentException если пользователь не найден
+     */
+    @LogExecutionTime
+    public User getUserById(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
+    }
+
+    /**
+     * Валидирует учётные данные - имя пользователя и пароль не должны быть пустыми.
      *
      * @param username имя пользователя
      * @param password пароль
@@ -140,5 +171,15 @@ public class UserService implements UserUseCase {
         if (password == null || password.trim().isEmpty()) {
             throw new IllegalArgumentException(PASSWORD_EMPTY);
         }
+    }
+
+    /**
+     * Генерирует временный токен для пользователя. Формат - token_username_timestamp.
+     *
+     * @param username имя пользователя
+     * @return сгенерированный токен
+     */
+    public String generateToken(String username) {
+        return "token_" + username + "_" + System.currentTimeMillis();
     }
 }

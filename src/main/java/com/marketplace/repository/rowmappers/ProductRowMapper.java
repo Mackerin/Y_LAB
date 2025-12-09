@@ -1,6 +1,8 @@
 package com.marketplace.repository.rowmappers;
 
 import com.marketplace.domain.model.Product;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,14 +12,18 @@ import java.sql.Timestamp;
  * Утилита для маппинга {@link Product} из {@link ResultSet}.
  * Использует {@link CategoryRowMapper} для вложенного маппинга.
  */
-public class ProductRowMapper {
+@Component
+public class ProductRowMapper implements RowMapper<Product> {
 
-    public static final ProductRowMapper INSTANCE = new ProductRowMapper();
+    private final CategoryRowMapper categoryRowMapper;
 
     /**
-     * Возможен единственный экземпляр класса.
+     * Публичный конструктор для Spring DI.
+     *
+     * @param categoryRowMapper маппер для категории, внедряемый Spring'ом
      */
-    private ProductRowMapper() {
+    public ProductRowMapper(CategoryRowMapper categoryRowMapper) {
+        this.categoryRowMapper = categoryRowMapper;
     }
 
     /**
@@ -28,6 +34,7 @@ public class ProductRowMapper {
      * @return объект {@link Product} с вложенной категорией
      * @throws SQLException ошибка при чтении данных
      */
+    @Override
     public Product mapRow(ResultSet rs, int rowNum) throws SQLException {
         Product product = new Product();
         product.setId(rs.getLong("product_id"));
@@ -37,7 +44,7 @@ public class ProductRowMapper {
         product.setBrand(rs.getString("product_brand"));
         product.setStockQuantity(rs.getInt("product_stock_quantity"));
 
-        product.setCategory(CategoryRowMapper.INSTANCE.mapRow(rs, rowNum));
+        product.setCategory(categoryRowMapper.mapRow(rs, rowNum));
 
         Timestamp createdAt = rs.getTimestamp("product_created_at");
         if (createdAt != null) {
